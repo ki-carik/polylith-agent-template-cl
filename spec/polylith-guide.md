@@ -17,7 +17,7 @@ The Polylith conventions this workspace follows (from `polylith/clj-poly` practi
 │   ├── src/dev.clj            ; REPL lifecycle helpers: (start!), (stop!), (restart!), (status)
 │   └── test/                  ; Workspace-level tests (e2e helpers, dev smoke)
 ├── components/                ; Reusable single-responsibility building blocks
-│   └── <name>/                ; deps.edn, src/{{TOP_NS}}/<name>/{ifc,core}.clj[cs], test/...
+│   └── <name>/                ; deps.edn, src/{{TOP_NS_PATH}}/<name>/{ifc,core}.clj[cs], test/...
 ├── bases/                     ; Thin entry points (HTTP/WebSocket server, SPA, CLI)
 │   └── <name>/
 └── projects/                  ; Deployable artifacts (one deps.edn each)
@@ -30,6 +30,8 @@ The Polylith conventions this workspace follows (from `polylith/clj-poly` practi
 
 1. **`:interface-ns "ifc"`**: `interface` is a reserved word in JavaScript. A ClojureScript namespace `{{TOP_NS}}.x.interface` compiles to a JS property named `interface` and breaks the Closure Compiler. `ifc` works across `.clj`, `.cljc` and `.cljs`.
 2. **`:dialects ["clj" "cljs"]`**: by default `clj-poly` only scans `.clj`/`.cljc`. Declaring both makes `poly check` and `poly info` also parse `.cljs` bricks and enforce dependency rules across the full stack.
+
+**Dotted top namespaces** (e.g. `com.acme`) work too: namespaces read `com.acme.<brick>.ifc`, the source path is `src/com/acme/<brick>/ifc.cljc` (each dot becomes a folder), and brick lib names in `deps.edn` are `com.acme/<brick>`.
 
 ### Reference `workspace.edn`
 ```clojure
@@ -53,10 +55,10 @@ The Polylith conventions this workspace follows (from `polylith/clj-poly` practi
 ```text
 components/<name>/
 ├── deps.edn
-├── src/{{TOP_NS}}/<name>/
+├── src/{{TOP_NS_PATH}}/<name>/
 │   ├── ifc.cljc       ; Public interface ONLY (thin delegation + docstrings)
 │   └── core.cljc      ; Internal implementation (private to this component)
-└── test/{{TOP_NS}}/<name>/
+└── test/{{TOP_NS_PATH}}/<name>/
     └── ifc_test.cljc  ; Unit tests exercising {{TOP_NS}}.<name>.ifc
 ```
 

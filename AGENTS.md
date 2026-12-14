@@ -21,7 +21,7 @@ Before touching any file in a session:
    - `:interface-ns` is `"ifc"` (NEVER `interface`: it is a reserved word in JavaScript, so a ClojureScript `…interface` namespace breaks).
    - `:dialects` in `workspace.edn` MUST be `["clj" "cljs"]` so `poly check` validates Clojure, ClojureScript and `.cljc` bricks.
 2. **Strict Brick Boundaries**:
-   - Every component exposes its public API exclusively through `{{TOP_NS}}.<component>.ifc` (`src/{{TOP_NS}}/<component>/ifc.clj`, `.cljc`, or `.cljs`).
+   - Every component exposes its public API exclusively through `{{TOP_NS}}.<component>.ifc` (`src/{{TOP_NS_PATH}}/<component>/ifc.clj`, `.cljc`, or `.cljs`).
    - `ifc` namespaces MUST be thin delegation layers (docstrings + explicit arglists calling internal `core`/helper namespaces). Business logic lives in internal namespaces (`{{TOP_NS}}.<component>.core`, …), NOT in `ifc`.
    - No component or base may EVER `:require` another component's internal namespace; always require `{{TOP_NS}}.<component>.ifc`.
    - Components may depend on other components' `ifc` namespaces, NEVER on bases. No circular dependencies.
@@ -47,13 +47,13 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
   - If `--discover-ports` finds no running workspace nREPL, start `clojure -M:dev:test:nrepl` as a background process, wait for `.nrepl-port`, then run `clj-nrepl-eval --discover-ports` to obtain `NREPL_PORT`.
   - **Classpath Refresh Rule**: after editing `deps.edn` (a new `:local/root` brick or Maven dependency), an older nREPL JVM does NOT see the new paths. Verify with:
     ```bash
-    clj-nrepl-eval -p "$NREPL_PORT" '(clojure.java.io/resource "{{TOP_NS}}/<brick>/ifc.cljc")'
+    clj-nrepl-eval -p "$NREPL_PORT" '(clojure.java.io/resource "{{TOP_NS_PATH}}/<brick>/ifc.cljc")'
     ```
     If `nil`, stop the old workspace nREPL, start a fresh `clojure -M:dev:test:nrepl` in the background, and re-discover the port. Keep that nREPL alive across all Red -> Green -> Refactor cycles of the batch.
 
 ### 3.2 Red -> Green -> Refactor Cycle
 1. **Red (Write Failing Tests First)**:
-   - Create/update `test/{{TOP_NS}}/<brick>/ifc_test.cljc` (or `.clj`) testing the public `{{TOP_NS}}.<brick>.ifc` contract, including edge cases and invalid inputs.
+   - Create/update `test/{{TOP_NS_PATH}}/<brick>/ifc_test.cljc` (or `.clj`) testing the public `{{TOP_NS}}.<brick>.ifc` contract, including edge cases and invalid inputs.
    - Evaluate in the live nREPL via heredoc (avoids shell escaping bugs):
      ```bash
      clj-nrepl-eval -p "$NREPL_PORT" <<'EOF'
@@ -62,6 +62,7 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
      EOF
      ```
    - Confirm the new test fails for the expected reason before writing implementation code.
+   - **Record the Red evidence**: for each new or changed test, keep the test name and the 1-3 key lines of its failing output (the `FAIL in ...` / `ERROR in ...` line and the expected/actual or exception message). It goes into the batch's Executor Notes. A test that never failed proves nothing: if a new test passes on first run, say why (e.g. it pins existing behaviour) or make it stricter until it can fail.
    - `.cljs`-only code (browser engines) is tested with `npm run test:cljs` (shadow-cljs `:node-test`); run a single namespace with `node target/cljs-test/node-tests.js --test=<ns>`.
 2. **Green (Minimal Implementation)**:
    - Implement the simplest pure logic that satisfies the tests.
@@ -113,10 +114,11 @@ Work is planned in `spec/plan.md` and cut into batches in `spec/batches.md`, eac
 1. **Plan** (`higher-tier model`, or `/plan-batch`): add the feature contract to `spec/plan.md`, then a new batch (tracker row + Execution Prompt + Review Prompt) to `spec/batches.md`, and commit `docs(spec): plan batch N <summary>`.
 2. **Execute** (suggested executor tier, `/run-batches N` automates 2-3):
    - Complete Batch N using Live nREPL TDD + the Clean-Room Pre-Commit Gate.
-   - Update `spec/batches.md`: tick `- [x] Executed` (section and tracker table) and fill the **Executor Notes** in the Review Prompt with the exact files changed, test summary, measurements and subtle areas for the reviewer.
+   - Update `spec/batches.md`: tick `- [x] Executed` (section and tracker table) and fill the **Executor Notes** in the Review Prompt with the exact files changed, the **Red evidence** for every new test, the test summary, measurements and subtle areas for the reviewer.
    - Verify `git status` has no ignored/temp artifacts (`.nrepl-port`, `.cpcache/`, `.shadow-cljs/`, `node_modules/`, compiled JS, data files) and commit `feat(batch-N): <concise summary>`.
 3. **Review & Fix** (`higher-tier model`):
    - Inspect `git show HEAD`, check Polylith boundaries, attack edge cases in the live nREPL, and verify every requirement in `spec/plan.md` + `AGENTS.md`.
+   - Check the **Red evidence**: every new test in the diff has a recorded failure that matches what it asserts. For a missing or implausible one, temporarily break the code under test (or revert it with `git stash`) and confirm the test fails; strengthen tests that cannot fail.
    - Fix defects, missing edge-case tests, boundary leaks or lint warnings directly via TDD.
    - Run the Clean-Room Pre-Commit Gate, tick `- [x] Reviewed`, add Reviewer Notes, and commit `review(batch-N): <summary>`.
 4. **Never** `git push`, deploy, or touch production from a batch unless the batch prompt says so.

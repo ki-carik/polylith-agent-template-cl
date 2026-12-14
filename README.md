@@ -24,12 +24,62 @@ A starting kit for Clojure / ClojureScript **Polylith** projects built by AI cod
 ```bash
 cp -r polylith-agent-template my-project && cd my-project
 rm -rf .git && git init
-scripts/init.sh my-project myns          # fills names, creates the gitignored scripts/agents.conf
+scripts/init.sh my-project myns          # project name + top namespace (see below); creates scripts/agents.conf
 $EDITOR scripts/agents.conf               # map tiers to your agent CLIs (or leave all = self)
 git add -A && git commit -m "chore: start from polylith agent template"
 ```
 
 Prerequisites: JDK 21+, Clojure CLI, `clj-kondo`, `clj-nrepl-eval` and `clj-paren-repair` (clojure-mcp-light), Node 22+ and Chromium for ClojureScript/UI work.
+
+### Project name vs top namespace
+
+`scripts/init.sh <project-name> <top-namespace>` takes two different names:
+
+- **`<top-namespace>`** is the Clojure prefix of all your code: every brick's namespace and source folder starts with it, and it is the `:top-namespace` in `workspace.edn`. You type it in every `ns` form, so keep it short: the product or company name (`acme`), or a dotted name (`com.acme`). Each dot becomes a folder (`src/com/acme/...`).
+- **`<project-name>`** is the app's name outside the code: the jar (`target/server/<project-name>.jar`), the systemd service, Linux user and `/var/lib/<project-name>`, the AWS resources of the deploy kit (instance Name tag, bucket `<project-name>-deploy-<account>`, settings under `/<project-name>/`), and the titles in `AGENTS.md` and the spec files.
+
+Rules `init.sh` enforces:
+
+| Name | Allowed | Examples |
+|---|---|---|
+| project name | lowercase letters, digits and dashes, starting with a letter | `todo-app`, `acme-shop` |
+| top namespace | one or more dot-separated parts of lowercase letters and digits, each starting with a letter (no dashes: they become `_` in folder names) | `acme`, `com.acme` |
+
+Also avoid namespaces that already exist (`clojure`, `java`, `js`) and JavaScript reserved words (`class`, `default`, `new`, `interface`), which break the ClojureScript build. Pick the namespace once: renaming it later touches every file and folder.
+
+Example, `scripts/init.sh todo-app com.acme`, after a few batches. `todo-app` shows up in files, services and AWS; `com.acme` only in code:
+
+```text
+todo-app/                                   ← your folder (any name)
+├── workspace.edn                           :top-namespace "com.acme"
+├── deps.edn                                com.acme/todo {:local/root "components/todo"}
+├── build.clj                               → target/server/todo-app.jar
+├── AGENTS.md                               "# AGENTS.md — todo-app"
+├── components/
+│   ├── todo/                               ← component name (chosen while planning)
+│   │   ├── deps.edn
+│   │   ├── src/com/acme/todo/
+│   │   │   ├── ifc.cljc                    (ns com.acme.todo.ifc)    ← public API
+│   │   │   └── core.cljc                   (ns com.acme.todo.core)   ← private logic
+│   │   └── test/com/acme/todo/
+│   │       └── ifc_test.cljc               (ns com.acme.todo.ifc-test)
+│   └── user/
+│       └── src/com/acme/user/ifc.clj       (ns com.acme.user.ifc)
+├── bases/
+│   ├── api-server/
+│   │   └── src/com/acme/api_server/core.clj  (ns com.acme.api-server.core)  ← dash in ns = _ in file
+│   └── web-app/
+│       └── src/com/acme/web_app/core.cljs    (ns com.acme.web-app.core)
+├── projects/
+│   └── server/deps.edn                     bundles com.acme/todo, com.acme/api-server, ...
+└── extras/deploy-ec2/                      instance Name=todo-app, bucket todo-app-deploy-<acct>,
+                                            settings /todo-app/..., /opt/todo-app/todo-app.jar,
+                                            systemd unit todo-app.service, user todo-app
+```
+
+With `scripts/init.sh todo-app acme` everything is the same, except the code reads `acme.todo.ifc`, folders are `src/acme/todo/`, and brick lib names are `acme/todo`.
+
+Component and base names (`todo`, `user`, `api-server`) are not set by `init.sh`: `/prd-to-plan` chooses them while planning, and they may contain dashes (a dash in a namespace becomes `_` in the file path, as usual in Clojure).
 
 ## The loop
 
@@ -43,6 +93,7 @@ Batches never push or deploy; you do that after reading the reports.
 
 - **Reviews pay for themselves.** Reviewers regularly found real defects in green batches: a rate limit bypassable with one header, state changed in memory when the disk write failed, labels clipped at 360px, music too quiet for phone speakers.
 - **Test in a real browser, on the release build, at 320-430px, in every language.** Unit tests did not catch any of the UI bugs above.
+- **Ask for proof of Red.** One commit per batch hides whether tests came first, so executors record each new test's failing output in their notes and reviewers check it (and break the code to confirm when it is missing). A test that never failed proves nothing.
 - **Name things exactly in prompts.** Prompts that list the files, functions and edge cases to read and test produced far better batches than prompts that describe intent.
 - **Executors can run out of turns right before committing**: `/run-batches` detects a ticked box without a commit and re-runs once.
 - **Leftover processes** (nREPLs, dev servers, headless browsers) pile up unless every step stops what it started, by PID or by a unique path, never by a pattern that can match its own shell.

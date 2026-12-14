@@ -24,10 +24,12 @@ You are the planner (`higher-tier model` role). Do not implement anything.
    - `## Batch N — <title>` with Suggested Executor/Reviewer, `[ ] Executed`, `[ ] Reviewed`,
      and one paragraph on why the batch exists and what it depends on,
    - an **Execution Prompt**: what to read first (files and functions), numbered TDD steps
-     per brick with the edge cases tests must cover, docs to update, real-browser
-     scenarios if there is UI, the Clean-Room Pre-Commit Gate, then tick + Executor Notes +
-     the exact `feat(batch-N): ...` commit message, "Do not push or deploy",
-   - a **Review Prompt** with an `[Executor Notes — Batch N]` placeholder, what to verify in
+     per brick with the edge cases tests must cover (tests first, run and seen failing, Red
+     evidence recorded), docs to update, real-browser
+     scenarios if there is UI, the Clean-Room Pre-Commit Gate, then tick + Executor Notes
+     (files, Red evidence per new test, test summary) + the exact `feat(batch-N): ...` commit message, "Do not push or deploy",
+   - a **Review Prompt** with an `[Executor Notes — Batch N]` placeholder (including Red
+     evidence), a check that every new test has plausible Red evidence, what to verify in
      `git show HEAD`, the risky edge cases to attack in the live nREPL, browser re-checks,
      the gate, and the exact `review(batch-N): ...` commit message.
    Pick tiers by the Model Tier Guide: mechanical work `lower-tier model`, ordinary TDD
