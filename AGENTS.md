@@ -26,6 +26,7 @@ Before touching any file in a session:
    - No component or base may EVER `:require` another component's internal namespace; always require `{{TOP_NS}}.<component>.ifc`.
    - Components may depend on other components' `ifc` namespaces, NEVER on bases. No circular dependencies.
    - Bases are thin entry points wiring transport/UI to component `ifc` functions.
+   - External services (payments, email, third-party APIs) sit behind a component interface with a fake implementation selected by the `+default` profile, so every batch can be built and tested without credentials (`spec/polylith-guide.md` Section 7).
 3. **Cross-Platform `.cljc` Discipline**:
    - Shared domain components MUST be `.cljc` and compile cleanly in both JVM Clojure and ClojureScript.
    - Never place unguarded JVM-only (`java.*`) or JS/DOM-only (`js/*`) interop in `.cljc` files; wrap platform-specific calls in `#?(:clj ... :cljs ...)`.
@@ -44,7 +45,7 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
   clj-nrepl-eval --discover-ports
   ```
 - **Starting or Refreshing nREPL**:
-  - If `--discover-ports` finds no running workspace nREPL, start `clojure -M:dev:test:nrepl` as a background process, wait for `.nrepl-port`, then run `clj-nrepl-eval --discover-ports` to obtain `NREPL_PORT`.
+  - If `--discover-ports` finds no running workspace nREPL, start `clojure -M:dev:test:nrepl` (add `:+default` when `deps.edn` defines profiles, `spec/polylith-guide.md` Section 7) as a background process, wait for `.nrepl-port`, then run `clj-nrepl-eval --discover-ports` to obtain `NREPL_PORT`.
   - **Classpath Refresh Rule**: after editing `deps.edn` (a new `:local/root` brick or Maven dependency), an older nREPL JVM does NOT see the new paths. Verify with:
     ```bash
     clj-nrepl-eval -p "$NREPL_PORT" '(clojure.java.io/resource "{{TOP_NS_PATH}}/<brick>/ifc.cljc")'

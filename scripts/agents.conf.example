@@ -3,7 +3,10 @@
 
 # ---- Agents: how to run each headless agent CLI ----
 # {model} and {prompt} are filled in by agent.sh. The agent must be able to run the
-# shell and git without asking (nobody is there to answer), and needs enough turns
+# shell and git without asking (nobody is there to answer). WARNING: that means it
+# runs commands unattended with your user's rights: use it only in a repo you trust,
+# never with production credentials in the environment, and read every commit.
+# It also needs enough turns
 # to finish a batch (200 was sometimes too few for a full batch; 400 is safer).
 # Format: agent.<name>=<command line with {model} and {prompt}>
 # agent.mycli=mycli --model {model} --max-turns 400 -p {prompt}

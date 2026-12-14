@@ -10,8 +10,9 @@ A starting kit for Clojure / ClojureScript **Polylith** projects built by AI cod
 | `scripts/gate.sh` | The Clean-Room Pre-Commit Gate as one command: `poly check`, `poly test :all :dev`, clj-kondo (library configs imported), cljfmt, and, once there is ClojureScript, shadow compile/release with zero warnings plus `npm run test:cljs`. `--release` also builds every project's jar; `--fix-format` reformats. |
 | `.github/workflows/ci.yml` | Runs `scripts/gate.sh --release` on every push and pull request. |
 | `.clj-kondo/config.edn`, `.cljfmt.edn` | Lint and format rules the gate enforces. |
+| `CLAUDE.md` | Imports `AGENTS.md`, for tools that look for that file name. |
 | `AGENTS.md` | Rules every agent reads first: Polylith invariants (`ifc`, both dialects, brick boundaries), live nREPL TDD with dynamic port discovery, the Clean-Room Pre-Commit Gate, the batch loop, and slots for your product/UI invariants. |
-| `spec/polylith-guide.md` | Workspace layout, brick anatomy, `deps.edn` wiring, `poly` commands, common pitfalls. |
+| `spec/polylith-guide.md` | Workspace layout, brick anatomy, `deps.edn` wiring, `poly` commands, the dev lifecycle, profiles for fake/live implementations, optional Malli contracts, common pitfalls. |
 | `spec/plan.md` | Spec skeleton: product summary, workspace deps, one contract section per brick, bases/projects, UI, operations. |
 | `spec/batches.md` | Batch tracker, tier guide, a complete Batch 1 (check the workspace and pin the product's libraries), and a copyable template for every later batch. |
 | `.claude/skills/prd-to-plan/` + `docs/prd-template.md` | `/prd-to-plan [prd.md]`: digest a PRD into a requirements-traced `spec/plan.md`, the `AGENTS.md` invariants and every batch with its executor and review prompts. On an existing plan it adds only the new or changed parts as new batches. |
@@ -36,7 +37,20 @@ scripts/gate.sh                           # should pass on the empty workspace
 
 poly reads git history, so commit before the first `scripts/gate.sh`. Delete `shadow-cljs.edn` and `package.json` if the project will have no browser code (Batch 1 does this when the plan says so).
 
-Prerequisites: JDK 21+, Clojure CLI, `clj-kondo`, `clj-nrepl-eval` and `clj-paren-repair` (clojure-mcp-light), Node 22+ and Chromium for ClojureScript/UI work.
+### Prerequisites
+
+| Tool | Why | Install |
+|---|---|---|
+| JDK 21+ | runs Clojure, shadow-cljs 3 and the server | your OS package manager, or [Adoptium Temurin](https://adoptium.net) |
+| Clojure CLI | deps, REPL, poly, build | [clojure.org/guides/install_clojure](https://clojure.org/guides/install_clojure) |
+| Babashka + bbin | runs the REPL helper tools below | [babashka install](https://github.com/babashka/babashka#installation), then [bbin](https://github.com/babashka/bbin#installation) |
+| `clj-nrepl-eval`, `clj-paren-repair` | agents evaluate code in the live nREPL and repair unbalanced parens ([clojure-mcp-light](https://github.com/bhauman/clojure-mcp-light)) | `bbin install https://github.com/bhauman/clojure-mcp-light.git --tag v0.2.3 --as clj-nrepl-eval --main-opts '["-m" "clojure-mcp-light.nrepl-eval"]'` and the same with `--as clj-paren-repair --main-opts '["-m" "clojure-mcp-light.paren-repair"]'` |
+| `clj-kondo` (optional) | faster lint; without it the gate uses the `:lint` alias | [clj-kondo install](https://github.com/clj-kondo/clj-kondo/blob/master/doc/install.md) |
+| Node 22+ and npm | shadow-cljs and ClojureScript tests | [nodejs.org](https://nodejs.org) or your version manager |
+| Chromium | real-browser checks (`docs/browser-testing.md`) | your OS package manager |
+| `shellcheck`, AWS CLI (optional) | editing scripts; `extras/deploy-ec2` | OS package manager; [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) |
+
+Check: `clojure --version`, `clj-nrepl-eval --help`, `node --version`.
 
 ### Project name vs top namespace
 
@@ -104,4 +118,6 @@ Batches never push or deploy; you do that after reading the reports.
 - **Name things exactly in prompts.** Prompts that list the files, functions and edge cases to read and test produced far better batches than prompts that describe intent.
 - **Executors can run out of turns right before committing**: `/run-batches` detects a ticked box without a commit and re-runs once.
 - **Leftover processes** (nREPLs, dev servers, headless browsers) pile up unless every step stops what it started, by PID or by a unique path, never by a pattern that can match its own shell.
+- **Fake what you do not have yet.** An integration without credentials blocked a whole batch in an earlier project. Put each external service behind a component interface with a fake implementation chosen by the `+default` profile; only the live implementation waits for keys.
+- **Headless agents run unattended** with your user's rights (see `scripts/agents.conf.example`): use them only in repos you trust and without production credentials in the environment.
 - **Repo files never name AI vendors or models**: they say tiers; the mapping lives in the gitignored `scripts/agents.conf`.

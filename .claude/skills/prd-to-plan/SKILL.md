@@ -37,6 +37,7 @@ List ambiguities, contradictions and missing decisions. Ask the user (one batch 
 - **Components** by responsibility, not by layer. Prefer pure domain logic in `.cljc` (testable on the JVM and in the browser); server-only state, IO and persistence in `.clj`; browser engines (rendering, audio, DOM) in `.cljs` with their pure parts in a `.cljc` model namespace.
 - **Bases** stay thin: HTTP/WebSocket server, SPA, CLI, workers. **Projects**: one per deployable artifact.
 - The dependency graph must be acyclic: components depend only on other components' `ifc`. Draw it.
+- **Contracts**: decide whether to use Malli for data contracts (`spec/polylith-guide.md` Section 8); recommended when bricks exchange non-trivial maps or the server takes untrusted structured input. Record the choice.
 - **Libraries**: choose few and boring ones. Do not guess versions: look them up (`clojure -X:deps find-versions :lib <group/artifact>`, `npm view <pkg> version`) and pin them in the plan.
 - **Security and safety by default**, whatever the PRD forgets: untrusted input parsed with `clojure.edn/read-string` and size-capped, server-authoritative rules, secrets from the environment compared in constant time, rate limits on anything guessable, no secrets or other users' data in responses or logs.
 
@@ -60,7 +61,7 @@ The workspace skeleton already exists and passes `scripts/gate.sh`. Keep Batch 1
 2. server-side state and persistence components,
 3. server base and the deployable project (with an e2e smoke helper in `development/`),
 4. browser engines and the SPA base, screen by screen,
-5. integrations (payments, email, third-party APIs) each in its own batch, gated on the owner having credentials,
+5. integrations (payments, email, third-party APIs) each in its own batch: first the interface plus a fake implementation under the `+default` profile (`spec/polylith-guide.md` Section 7), buildable now; the live implementation in a later batch gated on the owner having credentials,
 6. a final batch: end-to-end verification on real browsers at the target sizes, README, and a release build.
 
 Rules for each batch:

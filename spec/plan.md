@@ -53,6 +53,7 @@ Namespace: `{{TOP_NS}}.{{name}}.ifc`
 - `({{fn}} {{args}})` -> {{return shape}}. {{Edge cases: nil, empty, invalid, limits.}}
 - `({{fn}} {{args}})` -> {{return shape}}.
 - Errors: {{error keys / exceptions and when}}.
+- Schemas (if Malli is used): {{schema names exposed through ifc}}.
 
 ---
 

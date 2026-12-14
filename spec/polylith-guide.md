@@ -123,7 +123,57 @@ In `projects/<name>/deps.edn`: list only the bricks that artifact needs, as `:lo
 
 ---
 
-## 6. Common Pitfalls
+## 6. The Development Lifecycle (`development/src/dev.clj`)
+
+The REPL system is an ordered vector of parts, `[key start-fn stop-fn]`. `start-fn` gets the config map (defaults from `default-config`, overridden by `(dev/start! {...})`) and returns the running value; `stop-fn` gets that value back. Parts start in order and stop in reverse, and a part that fails to start rolls back the ones already started, so the REPL never holds a half-started system.
+
+Wire a base when it exists, e.g. the HTTP server:
+```clojure
+(ns dev
+  (:require [{{TOP_NS}}.api-server.core :as api]))   ; bases may be required from development
+(def parts
+  [[:store (fn [cfg] ({{TOP_NS}}.store.ifc/open (:data-dir cfg))) {{TOP_NS}}.store.ifc/close!]
+   [:http  (fn [cfg] (api/start! (assoc cfg :store (running :store)))) api/stop!]])
+```
+then `(dev/start!)`, `(dev/running :http)`, `(dev/restart!)`. Tests pass their own `:parts` (see `development/test/dev_test.clj`). If the system grows past a handful of parts with real dependency graphs, switching to Integrant is reasonable; record that choice in `spec/plan.md`.
+
+---
+
+## 7. Swapping Implementations with Profiles (fakes for integrations)
+
+Polylith lets two components implement the **same interface** (same `{{TOP_NS}}.<interface>.ifc` namespace, different component directories), and a **profile** picks one for the development project. Use it whenever a batch depends on something you may not have yet (payment provider, email, third-party API):
+
+```text
+components/payment-fake/src/{{TOP_NS_PATH}}/payment/ifc.clj   ; deterministic, no network
+components/payment-live/src/{{TOP_NS_PATH}}/payment/ifc.clj   ; the real provider
+```
+```clojure
+;; root deps.edn: profile aliases start with +. Do NOT list these bricks under :dev.
+:+default {:extra-deps {{{TOP_NS}}/payment-fake {:local/root "components/payment-fake"}}
+           :extra-paths ["components/payment-fake/test"]}
+:+live    {:extra-deps {{{TOP_NS}}/payment-live {:local/root "components/payment-live"}}
+           :extra-paths ["components/payment-live/test"]}
+```
+- `workspace.edn` already has `:default-profile-name "default"`, so `poly check` / `poly test` use `+default` automatically; `clojure -M:poly test :all :dev +live` tests the real one.
+- Start the nREPL with the profile too: `clojure -M:dev:test:+default:nrepl`.
+- Each deployable project (`projects/server/deps.edn`) names the implementation it ships, normally the live one.
+- Both implementations must keep identical `ifc` functions and arities; `poly check` reports a mismatch.
+
+---
+
+## 8. Optional: Data Contracts with Malli
+
+If `spec/plan.md` 2.2 lists `metosin/malli`, contracts are data as well as prose:
+- Each component keeps its schemas in an internal `{{TOP_NS}}.<name>.schema` namespace and exposes the ones callers need through `ifc` (`(def Item schema/Item)`), so other bricks never require `schema` directly.
+- `ifc` tests validate what the public functions return (`(is (m/validate ifc/Item (ifc/add-item ...)))`) and use `malli.generator` to throw many generated inputs at pure functions.
+- Bases validate untrusted input with `m/validate` / `m/explain` at the edge and turn errors into the plan's error keys; never let a raw explanation reach users.
+- In the dev REPL, `malli.dev/start!` instruments functions that carry `:malli/schema` metadata, catching contract drift between bricks during TDD.
+
+Without Malli, keep the contracts precise in `spec/plan.md` and test them in each `ifc_test`.
+
+---
+
+## 9. Common Pitfalls
 
 - **Advanced compilation renames JS properties** you access on untyped objects. Add `^js` hints on interop locals (e.g. `(when-let [^js session (.-audioSession js/navigator)] ...)`) and grep the release bundle for the property name when in doubt.
 - **`.cljs`-only bricks** cannot be tested on the JVM: keep their pure logic in a `.cljc` model namespace (tested by `poly test` via the development project) and test the engine with `npm run test:cljs` against fakes of the browser API.
