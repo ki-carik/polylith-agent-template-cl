@@ -7,6 +7,7 @@ A starting kit for Clojure / ClojureScript **Polylith** projects built by AI cod
 | Path | What it is |
 |---|---|
 | `workspace.edn`, `deps.edn`, `development/`, `shadow-cljs.edn`, `package.json` | A working, empty Polylith workspace with pinned versions (Clojure 1.12.8, clj-poly 0.3.33, nREPL 1.8.0, shadow-cljs 3.6.0, clj-kondo, cljfmt, tools.build). `development/src/dev.clj` is a small start/stop lifecycle with tests. Passes the gate as soon as it is committed. |
+| `scripts/nrepl.sh` | `start` / `port` / `restart` / `stop` this workspace's nREPL (port read from `.nrepl-port`, PID kept), so agents never hardcode a port or kill another project's REPL. |
 | `scripts/gate.sh` | The Clean-Room Pre-Commit Gate as one command: `poly check`, `poly test :all :dev`, clj-kondo (library configs imported), cljfmt, and, once there is ClojureScript, shadow compile/release with zero warnings plus `npm run test:cljs`. `--release` also builds every project's jar; `--fix-format` reformats. |
 | `.github/workflows/ci.yml` | Runs `scripts/gate.sh --release` on every push and pull request. |
 | `.clj-kondo/config.edn`, `.cljfmt.edn` | Lint and format rules the gate enforces. |

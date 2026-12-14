@@ -1,5 +1,6 @@
 # nREPL / Clojure tooling
 .nrepl-port
+.nrepl-pid
 .cpcache/
 .calva/
 .lsp/.cache/

@@ -40,17 +40,20 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
 ### 3.1 Dynamic Port Discovery (NEVER Hardcode a Port!)
 - **Hard Rule**: NEVER hardcode an nREPL port number in `deps.edn`, scripts, prompts, or commands.
 - The `:nrepl` alias starts `nrepl.cmdline` without `--port`, binding a free port and writing `.nrepl-port` (which MUST stay gitignored).
-- Always discover the active port dynamically:
+- **Use `scripts/nrepl.sh`** for this workspace's nREPL. It starts `clojure -M:dev:test:nrepl` in the background (adding `:+default` when `deps.edn` defines profiles, `spec/polylith-guide.md` Section 7), waits for `.nrepl-port`, records the PID in `.nrepl-pid`, and stops only that process, never another project's REPL on the same machine:
   ```bash
-  clj-nrepl-eval --discover-ports
+  cd <repo>                                  # agent shells may reset the working directory
+  NREPL_PORT=$(scripts/nrepl.sh start)       # reuses a running one; first start may download deps
+  clj-nrepl-eval -p "$NREPL_PORT" '(+ 1 2)'
+  scripts/nrepl.sh stop                      # before you finish the batch
   ```
-- **Starting or Refreshing nREPL**:
-  - If `--discover-ports` finds no running workspace nREPL, start `clojure -M:dev:test:nrepl` (add `:+default` when `deps.edn` defines profiles, `spec/polylith-guide.md` Section 7) as a background process, wait for `.nrepl-port`, then run `clj-nrepl-eval --discover-ports` to obtain `NREPL_PORT`.
-  - **Classpath Refresh Rule**: after editing `deps.edn` (a new `:local/root` brick or Maven dependency), an older nREPL JVM does NOT see the new paths. Verify with:
-    ```bash
-    clj-nrepl-eval -p "$NREPL_PORT" '(clojure.java.io/resource "{{TOP_NS_PATH}}/<brick>/ifc.cljc")'
-    ```
-    If `nil`, stop the old workspace nREPL, start a fresh `clojure -M:dev:test:nrepl` in the background, and re-discover the port. Keep that nREPL alive across all Red -> Green -> Refactor cycles of the batch.
+  `clj-nrepl-eval --discover-ports` (run from the repo directory) lists the REPLs it can see, for a manual check.
+- **Classpath Refresh Rule**: after editing `deps.edn` (a new `:local/root` brick or Maven dependency), an older nREPL JVM does NOT see the new paths. Verify with:
+  ```bash
+  clj-nrepl-eval -p "$NREPL_PORT" '(clojure.java.io/resource "{{TOP_NS_PATH}}/<brick>/ifc.cljc")'
+  ```
+  If `nil`: `NREPL_PORT=$(scripts/nrepl.sh restart)`. Otherwise keep the same nREPL alive across all Red -> Green -> Refactor cycles of the batch.
+- **Never stop processes by a generic pattern** (`pkill -f nrepl`, `pkill java`): other workspaces run REPLs too. Stop what you started by its PID.
 
 ### 3.2 Red -> Green -> Refactor Cycle
 1. **Red (Write Failing Tests First)**:
@@ -75,7 +78,7 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
      ```bash
      scripts/gate.sh --release
      ```
-     It runs, failing on the first error: `poly check`, `poly test :all :dev`, `clj-kondo` (with library configs imported), `cljfmt check`, and, once the workspace has ClojureScript, `shadow-cljs compile app` and `release app` with zero warnings allowed (advanced compilation catches missing `^js` hints) plus `npm run test:cljs`; `--release` also builds every project's uberjar. Formatting problems: `scripts/gate.sh --fix-format`. CI runs the same script on every push, so "gate passed" in your notes must be true.
+     The first cold run downloads dependencies and can take several minutes; later runs take about 2. It runs, failing on the first error: `poly check`, `poly test :all :dev`, `clj-kondo` (with library configs imported), `cljfmt check`, and, once the workspace has ClojureScript, `shadow-cljs compile app` and `release app` with zero warnings allowed (advanced compilation catches missing `^js` hints) plus `npm run test:cljs`; `--release` also builds every project's uberjar. Formatting problems: `scripts/gate.sh --fix-format`. CI runs the same script on every push, so "gate passed" in your notes must be true.
 4. **Real browser check for UI work**: unit tests miss layout, audio, WebGL and minification bugs. Follow `docs/browser-testing.md` (headless Chromium over CDP) at the phone sizes in Section 6, and stop every browser, dev server and nREPL you started when done.
 
 ---

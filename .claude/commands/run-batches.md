@@ -29,7 +29,7 @@ every process it started.
    Then check that the `review(batch-N)` commit landed and `Reviewed` is ticked.
 
 3. After each step, check for leftovers the step started and stop them by their own
-   identifiers: an nREPL it launched, a dev or jar server, and headless browsers (match
+   identifiers: an nREPL it launched (`scripts/nrepl.sh stop`), a dev or jar server, and headless browsers (match
    the profile path, e.g. `pgrep -f "user-data-dir=<path>"`; the real Chromium process is
    `/usr/lib/chromium/chromium`, so a pattern starting with `chromium` misses it).
    Never stop processes you cannot tie to the step.

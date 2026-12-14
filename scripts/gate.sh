@@ -42,7 +42,8 @@ clojure -M:poly test :all :dev
 step "clj-kondo"
 kondo() { if command -v clj-kondo >/dev/null; then clj-kondo "$@"; else clojure -M:lint "$@"; fi; }
 # Import library-provided lint configs (cached after the first run; commit .clj-kondo/imports).
-kondo --copy-configs --dependencies --parallel --lint "$(clojure -Spath -M:dev:test)" >/dev/null
+CP_ALIASES=":dev:test"; [ -f shadow-cljs.edn ] && CP_ALIASES=":dev:test:cljs"
+kondo --copy-configs --dependencies --parallel --lint "$(clojure -Spath -M$CP_ALIASES)" >/dev/null
 kondo --lint "${SRC_DIRS[@]}"
 
 step "cljfmt check"
