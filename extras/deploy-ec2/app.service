@@ -1,0 +1,21 @@
+[Unit]
+Description={{PROJECT_NAME}} server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{PROJECT_NAME}}
+Group={{PROJECT_NAME}}
+EnvironmentFile=/etc/{{PROJECT_NAME}}/env
+# Heap sized for a 1 GiB instance (t4g.micro / Lightsail 1 GB); raise -Xmx on bigger ones.
+ExecStart=/usr/bin/java -Xms128m -Xmx384m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -jar /opt/{{PROJECT_NAME}}/{{PROJECT_NAME}}.jar -m {{MAIN_NS}}
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/{{PROJECT_NAME}}
+
+[Install]
+WantedBy=multi-user.target

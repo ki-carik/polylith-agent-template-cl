@@ -1,0 +1,19 @@
+# nREPL / Clojure tooling
+.nrepl-port
+.cpcache/
+.calva/
+.lsp/.cache/
+.clj-kondo/.cache/
+target/
+
+# ClojureScript / NPM
+.shadow-cljs/
+node_modules/
+# compiled browser bundle (adjust to your shadow-cljs :output-dir)
+bases/*/resources/public/js/
+
+# Local data written by the app (never commit user or paid data)
+data/
+
+# Local agent mapping (tool and model names stay out of the repo)
+scripts/agents.conf

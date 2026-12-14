@@ -1,0 +1,131 @@
+# AGENTS.md — {{PROJECT_NAME}}
+
+Read this entire file before writing or reviewing ANY code in this repository.
+
+---
+
+## 1. Mandatory Pre-Flight Checklist
+
+Before touching any file in a session:
+1. Read `AGENTS.md` (this file) and `spec/polylith-guide.md`.
+2. Read the assigned batch specification in `spec/plan.md` and `spec/batches.md`.
+3. Inspect the existing `workspace.edn`, `deps.edn`, and any referenced component `ifc` files, so you NEVER guess namespaces, arities, or library versions.
+4. Stay strictly within your assigned batch scope. Do not implement future batches early or refactor unrelated bricks.
+
+---
+
+## 2. Polylith Architecture Invariants (NON-NEGOTIABLE)
+
+1. **Top Namespace & Interface Name**:
+   - `:top-namespace` is `"{{TOP_NS}}"`.
+   - `:interface-ns` is `"ifc"` (NEVER `interface`: it is a reserved word in JavaScript, so a ClojureScript `…interface` namespace breaks).
+   - `:dialects` in `workspace.edn` MUST be `["clj" "cljs"]` so `poly check` validates Clojure, ClojureScript and `.cljc` bricks.
+2. **Strict Brick Boundaries**:
+   - Every component exposes its public API exclusively through `{{TOP_NS}}.<component>.ifc` (`src/{{TOP_NS}}/<component>/ifc.clj`, `.cljc`, or `.cljs`).
+   - `ifc` namespaces MUST be thin delegation layers (docstrings + explicit arglists calling internal `core`/helper namespaces). Business logic lives in internal namespaces (`{{TOP_NS}}.<component>.core`, …), NOT in `ifc`.
+   - No component or base may EVER `:require` another component's internal namespace; always require `{{TOP_NS}}.<component>.ifc`.
+   - Components may depend on other components' `ifc` namespaces, NEVER on bases. No circular dependencies.
+   - Bases are thin entry points wiring transport/UI to component `ifc` functions.
+3. **Cross-Platform `.cljc` Discipline**:
+   - Shared domain components MUST be `.cljc` and compile cleanly in both JVM Clojure and ClojureScript.
+   - Never place unguarded JVM-only (`java.*`) or JS/DOM-only (`js/*`) interop in `.cljc` files; wrap platform-specific calls in `#?(:clj ... :cljs ...)`.
+
+---
+
+## 3. Live nREPL-Driven TDD Workflow (`clj-nrepl-eval`)
+
+All Clojure and `.cljc` development MUST be performed interactively against a live nREPL using `clj-nrepl-eval` (`clojure-mcp-light`), following strict **Red -> Green -> Refactor** TDD.
+
+### 3.1 Dynamic Port Discovery (NEVER Hardcode a Port!)
+- **Hard Rule**: NEVER hardcode an nREPL port number in `deps.edn`, scripts, prompts, or commands.
+- The `:nrepl` alias starts `nrepl.cmdline` without `--port`, binding a free port and writing `.nrepl-port` (which MUST stay gitignored).
+- Always discover the active port dynamically:
+  ```bash
+  clj-nrepl-eval --discover-ports
+  ```
+- **Starting or Refreshing nREPL**:
+  - If `--discover-ports` finds no running workspace nREPL, start `clojure -M:dev:test:nrepl` as a background process, wait for `.nrepl-port`, then run `clj-nrepl-eval --discover-ports` to obtain `NREPL_PORT`.
+  - **Classpath Refresh Rule**: after editing `deps.edn` (a new `:local/root` brick or Maven dependency), an older nREPL JVM does NOT see the new paths. Verify with:
+    ```bash
+    clj-nrepl-eval -p "$NREPL_PORT" '(clojure.java.io/resource "{{TOP_NS}}/<brick>/ifc.cljc")'
+    ```
+    If `nil`, stop the old workspace nREPL, start a fresh `clojure -M:dev:test:nrepl` in the background, and re-discover the port. Keep that nREPL alive across all Red -> Green -> Refactor cycles of the batch.
+
+### 3.2 Red -> Green -> Refactor Cycle
+1. **Red (Write Failing Tests First)**:
+   - Create/update `test/{{TOP_NS}}/<brick>/ifc_test.cljc` (or `.clj`) testing the public `{{TOP_NS}}.<brick>.ifc` contract, including edge cases and invalid inputs.
+   - Evaluate in the live nREPL via heredoc (avoids shell escaping bugs):
+     ```bash
+     clj-nrepl-eval -p "$NREPL_PORT" <<'EOF'
+     (require '[{{TOP_NS}}.<brick>.ifc-test] :reload-all)
+     (clojure.test/run-tests '{{TOP_NS}}.<brick>.ifc-test)
+     EOF
+     ```
+   - Confirm the new test fails for the expected reason before writing implementation code.
+   - `.cljs`-only code (browser engines) is tested with `npm run test:cljs` (shadow-cljs `:node-test`); run a single namespace with `node target/cljs-test/node-tests.js --test=<ns>`.
+2. **Green (Minimal Implementation)**:
+   - Implement the simplest pure logic that satisfies the tests.
+   - Reload (`:reload-all`) and re-run until 0 failures, 0 errors.
+   - If you hit unbalanced parentheses after an edit, run `clj-paren-repair <path-to-file>`.
+3. **Refactor & Clean-Room Pre-Commit Gate**:
+   - Keep functions small (~25-30 lines max), pure where possible, and well named.
+   - Before committing ANY batch, run cold-start CLI verification so stale REPL vars cannot hide missing `:require`s or boundary leaks:
+     ```bash
+     clojure -M:poly check
+     clojure -M:poly test :all :dev
+     clj-kondo --lint components bases development
+     ```
+   - When the workspace has ClojureScript, ALSO run:
+     ```bash
+     npx shadow-cljs compile app
+     npx shadow-cljs release app      # advanced compilation catches missing ^js hints
+     npm run test:cljs
+     ```
+     and confirm zero compile errors or warnings.
+4. **Real browser check for UI work**: unit tests miss layout, audio, WebGL and minification bugs. Follow `docs/browser-testing.md` (headless Chromium over CDP) at the phone sizes in Section 6, and stop every browser, dev server and nREPL you started when done.
+
+---
+
+## 4. Product, Safety & Security Invariants (NON-NEGOTIABLE)
+
+<!-- Fill in during planning (spec/plan.md). Keep each rule testable. Examples from earlier projects: -->
+
+1. **Untrusted input parsing**: ALWAYS parse untrusted EDN with `clojure.edn/read-string`, NEVER `clojure.core/read-string`. Cap untrusted message size before parsing.
+2. **Server-authoritative rules**: limits, permissions and paid features are enforced on the server; the client is never trusted.
+3. **Secrets**: tokens and keys come from the environment (or a secret store), are compared in constant time, and never reach the browser, logs, error messages or git.
+4. **Languages**: {{e.g. every user-facing string resolves through `{{TOP_NS}}.i18n.ifc/t` with 100% key parity across supported languages}}.
+5. **{{Project-specific invariant}}**: {{rule}}.
+
+---
+
+## 5. Multi-Agent Batch Workflow (Plan -> Execute -> Review -> Commit)
+
+Work is planned in `spec/plan.md` and cut into batches in `spec/batches.md`, each with an **Execution Prompt** and a **Review Prompt**.
+**Naming rule**: never mention specific AI vendor or model names in repo files — refer ONLY to **`lower-tier model`**, **`mid-tier model`**, or **`higher-tier model`**. The local mapping from tier to tool lives in the gitignored `scripts/agents.conf`.
+
+| Tier | Cost | Best Used For |
+|---|---|---|
+| `lower-tier model` | $ | Boilerplate bricks copying an established pattern, dictionaries, mechanical wiring, lint/doc cleanups |
+| `mid-tier model` | $$ | Default TDD executor for domain bricks, servers, UI views & tests |
+| `higher-tier model` | $$$$ | Planning (`spec/plan.md`), cross-cutting audits, and **reviewing + fixing** every completed batch |
+
+### Step-by-Step Loop Per Batch
+1. **Plan** (`higher-tier model`, or `/plan-batch`): add the feature contract to `spec/plan.md`, then a new batch (tracker row + Execution Prompt + Review Prompt) to `spec/batches.md`, and commit `docs(spec): plan batch N <summary>`.
+2. **Execute** (suggested executor tier, `/run-batches N` automates 2-3):
+   - Complete Batch N using Live nREPL TDD + the Clean-Room Pre-Commit Gate.
+   - Update `spec/batches.md`: tick `- [x] Executed` (section and tracker table) and fill the **Executor Notes** in the Review Prompt with the exact files changed, test summary, measurements and subtle areas for the reviewer.
+   - Verify `git status` has no ignored/temp artifacts (`.nrepl-port`, `.cpcache/`, `.shadow-cljs/`, `node_modules/`, compiled JS, data files) and commit `feat(batch-N): <concise summary>`.
+3. **Review & Fix** (`higher-tier model`):
+   - Inspect `git show HEAD`, check Polylith boundaries, attack edge cases in the live nREPL, and verify every requirement in `spec/plan.md` + `AGENTS.md`.
+   - Fix defects, missing edge-case tests, boundary leaks or lint warnings directly via TDD.
+   - Run the Clean-Room Pre-Commit Gate, tick `- [x] Reviewed`, add Reviewer Notes, and commit `review(batch-N): <summary>`.
+4. **Never** `git push`, deploy, or touch production from a batch unless the batch prompt says so.
+
+---
+
+## 6. UI/UX Invariants (fill in if the project has a UI)
+
+1. **Design tokens**: all colors, borders, shadows, radii and fonts come from `:root` CSS custom properties in `{{path/to/style.css}}` — no ad-hoc hex colors in views.
+2. **Mobile budget**: target `{{360x800 – 390x844}}` portrait (also check 320 and 430 wide). Every interactive control has a `>= 44x44px` touch target; text inputs use `font-size >= 16px` so mobile Safari never auto-zooms.
+3. **Labels never clip**: no text is cut off or overflows horizontally at any supported width or language. Prefer dropping decorations on narrow screens over shrinking labels.
+4. **{{Project-specific UI rule}}**.
