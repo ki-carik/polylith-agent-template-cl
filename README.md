@@ -19,7 +19,7 @@ A starting kit for Clojure / ClojureScript **Polylith** projects built by AI cod
 | `.claude/commands/plan-batch.md` | `/plan-batch <feature>`: plan a change into `spec/plan.md` and add it as the next batch (prompts name real functions; commits `docs(spec): ...`). |
 | `.claude/commands/run-batches.md` | `/run-batches N [M]`: run each batch's executor then reviewer, verify the commits and checkboxes, retry/escalate, clean up leftover processes. |
 | `scripts/agent.sh` + `scripts/agents.conf.example` | Maps a tier (`lower-/mid-/higher-tier model`) to a headless agent CLI and model; `self` means "the session running `/run-batches` does it in a fresh subagent". |
-| `scripts/init.sh` | Fills `{{PROJECT_NAME}}` / `{{TOP_NS}}` and lists the remaining placeholders. |
+| `scripts/init.sh` | Fills `{{PROJECT_NAME}}` / `{{TOP_NS}}` everywhere except README.md and itself, and lists the remaining placeholders. Safe to re-run. |
 | `docs/browser-testing.md` + `scripts/browser/cdp.mjs` | Headless Chromium over CDP (no dependencies): phone viewports, trusted taps, layout/clipping checks, console errors, audio level in dBFS, and how to stop the browser reliably. |
 | `build.clj` | `clojure -T:build uber [:project '"name"']` packages `projects/<name>` (default `server`) into one runnable jar, once that project exists. |
 | `extras/deploy-ec2/` | Optional: one small EC2 instance + Caddy HTTPS + SSM deploys, with the one-time AWS setup. |

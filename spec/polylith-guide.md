@@ -12,7 +12,7 @@ The Polylith conventions this workspace follows (from `polylith/clj-poly` practi
 ├── deps.edn                   ; Root development workspace (:dev, :test, :nrepl, :poly, :build, :lint, :fmt, :cljs aliases)
 ├── build.clj                  ; tools.build uberjar for a project (clojure -T:build uber)
 ├── package.json               ; NPM deps + shadow-cljs scripts (only if the workspace has ClojureScript)
-├── shadow-cljs.edn            ; Reads source paths from deps.edn (:deps {:aliases [:dev :cljs :test]})
+├── shadow-cljs.edn            ; Reads source paths from deps.edn (:deps {:aliases [:dev :cljs :test]}); output -> bases/api-server/resources/public/js
 ├── .clj-kondo/config.edn      ; Lint rules; library configs are imported into .clj-kondo/imports
 ├── .cljfmt.edn                ; Formatting rules (checked by the gate)
 ├── .github/workflows/ci.yml   ; Runs scripts/gate.sh --release on every push
@@ -95,13 +95,16 @@ components/<name>/
 ## 4. Wiring Bricks in Root `deps.edn` & `projects/<name>/deps.edn`
 
 In root `deps.edn`:
-- Put shared external libraries and every brick's `:local/root` under `:aliases -> :dev -> :extra-deps`:
+- A library a brick uses goes in **that brick's own `deps.edn`**; root `deps.edn` and every project get it transitively through the brick's `:local/root`. Only tooling and development-only libraries go directly under `:dev`.
+- Put every brick's `:local/root` under `:aliases -> :dev -> :extra-deps`:
   ```clojure
   {{TOP_NS}}/example    {:local/root "components/example"}
   {{TOP_NS}}/api-server {:local/root "bases/api-server"}
   ```
 - Under `:aliases -> :test -> :extra-paths`, list `"development/test"` and every brick's `"components/<name>/test"` / `"bases/<name>/test"` so both `poly test` and the live nREPL see the tests.
-- In `shadow-cljs.edn`, set `{:deps {:aliases [:dev :cljs]} ...}` so shadow-cljs inherits all source paths from `deps.edn`.
+- `shadow-cljs.edn` uses `{:deps {:aliases [:dev :cljs :test]} ...}` so shadow-cljs inherits every source and test path from `deps.edn`.
+
+**Where the browser app lives (convention)**: the SPA's code is the `web-app` base; the server is the `api-server` base. Everything the browser downloads sits in `bases/api-server/resources/public/`: `index.html`, `css/style.css`, and the shadow-cljs output `js/` (gitignored, built by `npx shadow-cljs release app` before the uberjar). The server project bundles `api-server`, which serves `public/` from the classpath; `web-app` is NOT in the server project.
 
 In `projects/<name>/deps.edn`: list only the bricks that artifact needs, as `:local/root "../../components/<name>"`. Paths resolve relative to the project dir, which is why `build.clj` wraps `create-basis` in `b/with-project-root`.
 
@@ -174,6 +177,8 @@ Without Malli, keep the contracts precise in `spec/plan.md` and test them in eac
 ---
 
 ## 9. Common Pitfalls
+
+- **The first `.cljs` file under `bases/` turns on ClojureScript compilation in the gate**, which needs the `:app` build's `:init-fn` (`{{TOP_NS}}.web-app.core/init!`) to exist. Batch 1 creates that stub; never add browser code before it exists.
 
 - **Advanced compilation renames JS properties** you access on untyped objects. Add `^js` hints on interop locals (e.g. `(when-let [^js session (.-audioSession js/navigator)] ...)`) and grep the release bundle for the property name when in doubt.
 - **`.cljs`-only bricks** cannot be tested on the JVM: keep their pure logic in a `.cljc` model namespace (tested by `poly test` via the development project) and test the engine with `npm run test:cljs` against fakes of the browser API.

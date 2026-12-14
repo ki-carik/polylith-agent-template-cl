@@ -1,9 +1,9 @@
 ;; Delete this file and package.json if the project has no browser code.
 {:deps {:aliases [:dev :cljs :test]}
- :builds {;; The SPA: its base (e.g. bases/web-app) defines init!. Output is served
-          ;; from the classpath by the server base; the folder is gitignored.
+ :builds {;; The SPA (bases/web-app, init! created by Batch 1). Output goes into the
+          ;; server base's public/ dir, served from the classpath (gitignored).
           :app {:target :browser
-                :output-dir "bases/web-app/resources/public/js"
+                :output-dir "bases/api-server/resources/public/js"
                 :asset-path "/js"
                 :modules {:main {:init-fn {{TOP_NS}}.web-app.core/init!}}}
           ;; .cljs engine tests + every .cljc test under ClojureScript: npm run test:cljs

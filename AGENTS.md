@@ -82,13 +82,13 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
 
 ## 4. Product, Safety & Security Invariants (NON-NEGOTIABLE)
 
-<!-- Fill in during planning (spec/plan.md). Keep each rule testable. Examples from earlier projects: -->
+Rules 1-4 apply to every project and always stay. Add the product's own rules from rule 5 on during planning; keep each one testable.
 
 1. **Untrusted input parsing**: ALWAYS parse untrusted EDN with `clojure.edn/read-string`, NEVER `clojure.core/read-string`. Cap untrusted message size before parsing.
 2. **Server-authoritative rules**: limits, permissions and paid features are enforced on the server; the client is never trusted.
 3. **Secrets**: tokens and keys come from the environment (or a secret store), are compared in constant time, and never reach the browser, logs, error messages or git.
-4. **Languages**: {{e.g. every user-facing string resolves through `{{TOP_NS}}.i18n.ifc/t` with 100% key parity across supported languages}}.
-5. **{{Project-specific invariant}}**: {{rule}}.
+4. **Client IP**: rate limits and logs use the TCP peer address. Trust `X-Forwarded-For` only when an explicit setting says the app runs behind your own proxy, and then only the hop that proxy appended. Check the HTTP server's defaults (http-kit: set `:legacy-unsafe-remote-addr? false`).
+5. **{{Project-specific invariant}}**: {{rule}}. If the product supports more than one language: every user-facing string resolves through one translation function with 100% key parity across languages.
 
 ---
 
@@ -120,7 +120,7 @@ Work is planned in `spec/plan.md` and cut into batches in `spec/batches.md`, eac
 
 ## 6. UI/UX Invariants (fill in if the project has a UI)
 
-1. **Design tokens**: all colors, borders, shadows, radii and fonts come from `:root` CSS custom properties in `{{path/to/style.css}}` — no ad-hoc hex colors in views.
+1. **Design tokens**: all colors, borders, shadows, radii and fonts come from `:root` CSS custom properties in `bases/api-server/resources/public/css/style.css` — no ad-hoc hex colors in views.
 2. **Mobile budget**: target `{{360x800 – 390x844}}` portrait (also check 320 and 430 wide). Every interactive control has a `>= 44x44px` touch target; text inputs use `font-size >= 16px` so mobile Safari never auto-zooms.
 3. **Labels never clip**: no text is cut off or overflows horizontally at any supported width or language. Prefer dropping decorations on narrow screens over shrinking labels.
 4. **{{Project-specific UI rule}}**.

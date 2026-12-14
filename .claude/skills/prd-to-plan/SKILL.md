@@ -22,6 +22,8 @@ Decide the mode:
 ## 2. Extract the requirements
 
 Build a numbered list in your working notes, one testable statement each:
+IDs: `R` functional, `N` non-functional (keep the PRD's own IDs if it has them), `S` security/safety defaults you add (step 4), `A` assumptions (step 3). All of them appear in the traceability table in `spec/plan.md` Section 0.
+
 - `R1..Rn` functional requirements (user stories, flows, rules, limits, roles, states, error cases),
 - `N1..Nn` non-functional ones (platforms and screen sizes, languages, performance and scale, availability, security, privacy, audience such as children, accessibility, compliance, budget and hosting),
 - integrations and data (what is stored, how long, who may see it), monetization, explicit non-goals.
@@ -30,7 +32,7 @@ Keep the PRD's own IDs if it has them. Every later decision must trace back to o
 
 ## 3. Resolve gaps before designing
 
-List ambiguities, contradictions and missing decisions. Ask the user (one batch of questions, at most about 4, each with a recommended option) only about decisions that change scope, architecture, cost, legal exposure or user-visible behaviour. For everything else choose the conventional option yourself and record it as an **Assumption** (`A1..An`) in the plan. Do not continue past a contradiction in the PRD without the user's answer.
+List ambiguities, contradictions and missing decisions. Ask the user (one batch of questions, at most about 4, each with a recommended option) only about decisions that change scope, architecture, cost, legal exposure or user-visible behaviour. For everything else choose the conventional option yourself and record it as an **Assumption** (`A1..An`) in the plan. Do not continue past a contradiction in the PRD without the user's answer. If no one can answer (an unattended run), take the option you would have recommended, record it as an Assumption marked `(unconfirmed)`, and list it under "would have asked" in your report.
 
 ## 4. Design the Polylith architecture
 
@@ -62,7 +64,9 @@ The workspace skeleton already exists and passes `scripts/gate.sh`. Keep Batch 1
 3. server base and the deployable project (with an e2e smoke helper in `development/`),
 4. browser engines and the SPA base, screen by screen,
 5. integrations (payments, email, third-party APIs) each in its own batch: first the interface plus a fake implementation under the `+default` profile (`spec/polylith-guide.md` Section 7), buildable now; the live implementation in a later batch gated on the owner having credentials,
-6. a final batch: end-to-end verification on real browsers at the target sizes, README, and a release build.
+6. a final batch: end-to-end verification on real browsers at the target sizes, README, and a release build. It also settles deployment: fill `extras/deploy-ec2` (`MAIN_NS`, `DOMAIN`, `AWS_REGION`, the health URL; production listens on `$PORT`, 8080 behind Caddy, while dev defaults to 3000) and list every environment variable in `spec/plan.md` 4.2, or delete `extras/` when the plan hosts elsewhere.
+
+Browser code: Batch 1 creates the `web-app` base stub (`init!`), because the gate compiles ClojureScript as soon as any `.cljs` exists under `bases/`. Static files follow the convention in `spec/polylith-guide.md` Section 4.
 
 Rules for each batch:
 - **One session of work**: 1-3 bricks or one vertical slice, independently testable, ending in a commit. Split anything bigger.

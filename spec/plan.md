@@ -4,6 +4,16 @@ The single source of truth for what is built. Batches in `spec/batches.md` point
 
 ---
 
+## 0. Requirements Traceability
+
+Every requirement and where it is built. IDs: `R` functional and `N` non-functional (from the PRD, keeping its own IDs), `S` security/safety defaults the planner adds, `A` assumptions (Section 1).
+
+| ID | Requirement (short) | Brick(s) | Batch |
+|---|---|---|---|
+| {{R1}} | {{...}} | {{...}} | {{N}} |
+
+---
+
 ## 1. Product Summary
 
 - **One sentence**: {{what it is and who it is for}}.
@@ -12,6 +22,10 @@ The single source of truth for what is built. Batches in `spec/batches.md` point
   2. {{step}}
 - **Non-goals**: {{what this project deliberately does not do}}.
 - **Constraints**: {{users, devices, languages, budget, hosting}}.
+
+### 1.1 Assumptions
+
+- **A1** {{decision the planner made without the product owner; mark `(unconfirmed)` if nobody could be asked}}
 
 ---
 

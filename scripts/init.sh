@@ -7,8 +7,9 @@
 # <top-namespace>: the Polylith :top-namespace: one or more dot-separated parts of
 #   lowercase letters/digits, e.g. acme or com.acme (no dashes). Code then lives in
 #   src/acme/... or src/com/acme/... (each dot becomes a folder).
-# Remaining {{...}} markers (e.g. {{MAIN_NS}}, {{DOMAIN}}) are listed at the end
-# for you to fill in by hand or during planning.
+# Remaining placeholders (e.g. MAIN_NS, DOMAIN) are listed at the end for you to
+# fill in by hand or during planning. README.md and this script keep their
+# placeholder text: they document the template.
 set -euo pipefail
 NAME="${1:?usage: $0 <project-name> <top-namespace>}"
 NS="${2:?usage: $0 <project-name> <top-namespace>}"
@@ -17,18 +18,23 @@ NS="${2:?usage: $0 <project-name> <top-namespace>}"
   { echo "top-namespace must be dot-separated parts of lowercase letters/digits, e.g. acme or com.acme" >&2; exit 2; }
 NS_PATH="${NS//.//}" # com.acme -> com/acme (source folders)
 
+# Built from pieces so this file never contains (and never rewrites) the placeholders.
+O='{{'; C='}}'
+P_NAME="${O}PROJECT_NAME${C}"; P_NS="${O}TOP_NS${C}"; P_PATH="${O}TOP_NS_PATH${C}"
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-mapfile -t files < <(grep -rlI --exclude-dir=.git --exclude-dir=node_modules \
-  -e '{{PROJECT_NAME}}' -e '{{TOP_NS}}' -e '{{TOP_NS_PATH}}' . || true)
+mapfile -t files < <(grep -rlIF --exclude-dir=.git --exclude-dir=node_modules \
+  --exclude=README.md --exclude=init.sh -e "$P_NAME" -e "$P_NS" -e "$P_PATH" . || true)
 for f in "${files[@]}"; do
-  sed -i -e "s|{{PROJECT_NAME}}|$NAME|g" -e "s|{{TOP_NS_PATH}}|$NS_PATH|g" -e "s|{{TOP_NS}}|$NS|g" "$f"
+  sed -i -e "s|$P_NAME|$NAME|g" -e "s|$P_PATH|$NS_PATH|g" -e "s|$P_NS|$NS|g" "$f"
 done
-echo "Filled {{PROJECT_NAME}}=$NAME and {{TOP_NS}}=$NS in ${#files[@]} files."
+echo "Filled project name=$NAME and top namespace=$NS in ${#files[@]} files."
 
 [ -f scripts/agents.conf ] || cp scripts/agents.conf.example scripts/agents.conf
 echo "Created scripts/agents.conf (gitignored): map tiers to your agent CLIs there."
 
 echo "Placeholders left to fill (by hand or while planning):"
-grep -rnoI --exclude-dir=.git --exclude-dir=node_modules -e '{{[^}]*}}' . |
-  grep -v -e '^./scripts/init.sh' -e '^./docs/prd-template.md' -e '^./.claude/' | sort -u || echo "  none"
+grep -rnoI --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.github --exclude-dir=.claude \
+  --exclude=README.md --exclude=init.sh --exclude=prd-template.md -e "${O}[^}]*${C}" . |
+  grep -vF '$'"$O" | sort -u || echo "  none"

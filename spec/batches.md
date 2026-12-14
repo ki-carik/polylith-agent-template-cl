@@ -34,11 +34,11 @@ New batches are added with `/plan-batch <feature>` (plan first, then the batch, 
 
 | Batch | Scope | Executor Tier | Reviewer Tier | Executed | Reviewed |
 |---|---|---|---|---|---|
-| **1** | Workspace check & product libraries (pin the plan's libraries, drop ClojureScript setup if unused) | 🟡 `mid-tier model` | 🔴 `higher-tier model` | `[ ]` | `[ ]` |
+| **1** | Workspace check, library pins, and the web-app base stub (or drop ClojureScript setup if unused) | 🟡 `mid-tier model` | 🔴 `higher-tier model` | `[ ]` | `[ ]` |
 
 ---
 
-## Batch 1 — Workspace Check & Product Libraries
+## Batch 1 — Workspace Check, Library Pins & Web-App Stub
 
 - **Suggested Executor**: 🟡 `mid-tier model`
 - **Suggested Reviewer**: 🔴 `higher-tier model`
@@ -51,17 +51,18 @@ Read `AGENTS.md`, `spec/polylith-guide.md` and Section 2 of `spec/plan.md`.
 Execute ONLY Batch 1 (no product bricks yet). The workspace skeleton (`workspace.edn`, `deps.edn`, `development/src/dev.clj` + its tests, `shadow-cljs.edn`, `package.json`, lint/format config, `scripts/gate.sh`) already exists and passes the gate: keep its structure, aliases and the `ifc` / dialect settings.
 
 1. Run `scripts/gate.sh` from a cold shell and confirm it passes before you change anything.
-2. Red: add `development/test/libs_test.clj` that requires one main namespace of each library `spec/plan.md` 2.2 lists for the JVM side and makes one trivial call. Run it in a fresh nREPL (`clojure -M:dev:test:nrepl` in the background, `clj-nrepl-eval --discover-ports`): it must fail to load. Record the Red evidence.
-3. Green: add those libraries to the `:dev` alias in `deps.edn` with the pinned versions from `spec/plan.md` 2.2 (restart the nREPL: the Classpath Refresh Rule), and re-run until the test passes. Browser libraries go in `package.json` (npm) or the `:cljs` alias (ClojureScript libraries), also pinned.
-4. If the plan has no browser code: delete `shadow-cljs.edn`, `package.json` and the `:cljs` alias, and say so in the notes.
-5. Run `scripts/gate.sh`; it imports library lint configs into `.clj-kondo/imports`: commit those.
-6. Update `spec/batches.md` (`[x] Executed` in the section and the tracker + `[Executor Notes]` in the Review Prompt, including the Red evidence), check `git status` has no ignored artifacts, and `git commit -m "feat(batch-1): pin product libraries"`. Stop the nREPL you started.
+2. JVM libraries: confirm every pin in `spec/plan.md` 2.2 resolves, without adding it anywhere yet: `clojure -Sdeps '{:deps {<lib> {:mvn/version "<v>"} ...}}' -P`. Each library is added to the `deps.edn` of the brick that uses it, by the batch that creates that brick (`spec/polylith-guide.md` Section 4). Fix any pin that does not resolve in `spec/plan.md` and say so in the notes.
+3. ClojureScript: keep or delete it as `spec/plan.md` 2.3 says, and say which in the notes.
+   - No browser code: delete `shadow-cljs.edn`, `package.json` and the `:cljs` alias.
+   - Browser code: pin the npm packages in `package.json` and the ClojureScript libraries in the `:cljs` alias, run `npm install` and `npm ls` (no missing or invalid peers), then create the web-app base stub so every later gate compiles ClojureScript: `bases/web-app/deps.edn`, `{{TOP_NS}}.web-app.core` with an `init!` that requires the planned UI library's entry namespace and does nothing else yet, wired into `:dev` (`:local/root`) and `:test` (its test path). Red first: `bases/web-app/test/{{TOP_NS_PATH}}/web_app/core_test.cljs` asserting `init!` is a function; `npm run test:cljs` fails before `core.cljs` exists. Record the Red evidence. Then `npx shadow-cljs compile app` must have 0 warnings (it proves the npm/ClojureScript pins work together).
+4. Run `scripts/gate.sh`; it imports library lint configs into `.clj-kondo/imports`: commit those. Commit `package-lock.json` too.
+5. Update `spec/batches.md` (`[x] Executed` in the section and the tracker + `[Executor Notes]` in the Review Prompt, including the Red evidence), check `git status` has no ignored artifacts, and `git commit -m "feat(batch-1): pin libraries and web-app stub"`. Stop every process you started (nREPL, shadow-cljs). Do not push or deploy.
 ```
 
 ### Batch 1 — Review Prompt
 ```text
 Read `AGENTS.md`, `spec/polylith-guide.md` and Section 2 of `spec/plan.md`.
-You are the `higher-tier model` reviewing Batch 1 (workspace check & product libraries).
+You are the `higher-tier model` reviewing Batch 1 (workspace check, library pins & web-app stub).
 
 [Executor Notes — Batch 1]
 - Files: (created/modified)
@@ -69,10 +70,10 @@ You are the `higher-tier model` reviewing Batch 1 (workspace check & product lib
 - Tests: (summary)
 - Subtle areas: 
 
-1. Check the Red evidence is present and matches the tests. Inspect `git show HEAD`. Verify every version matches `spec/plan.md` 2.2 exactly (no ranges, no `RELEASE`/`LATEST`, no snapshots), that `workspace.edn` still has `ifc` and both dialects, no hardcoded nREPL port anywhere, `.gitignore` coverage, no vendor/model names in repo files, and that the ClojureScript setup was kept or removed as the plan says.
-2. Start a fresh nREPL from a cold shell and confirm `clj-nrepl-eval --discover-ports` finds it and the new test passes there.
-3. Run `scripts/gate.sh`.
-4. Fix any issues (TDD), tick `[x] Reviewed` (section and tracker), add Reviewer Notes, `git commit -m "review(batch-1): verify product libraries"`, then `git tag stable-batch-1`.
+1. Check the Red evidence is present and matches the tests. Inspect `git show HEAD`. Verify every version matches `spec/plan.md` 2.2 exactly (no ranges, no `RELEASE`/`LATEST`, no snapshots, npm versions exact, `package-lock.json` committed), that `workspace.edn` still has `ifc` and both dialects, no hardcoded nREPL port anywhere, `.gitignore` coverage, no vendor/model names in repo files, and that the ClojureScript setup was kept or removed as the plan says. With browser code: the stub's `init!` really loads the planned UI library and `npx shadow-cljs release app` has 0 warnings.
+2. Start a fresh nREPL from a cold shell and confirm `clj-nrepl-eval --discover-ports` finds it.
+3. Run `scripts/gate.sh --release`.
+4. Fix any issues (TDD), tick `[x] Reviewed` (section and tracker), add Reviewer Notes, `git commit -m "review(batch-1): verify library pins and web-app stub"`, then `git tag stable-batch-1`. Stop every process you started. Do not push or deploy.
 ```
 
 <!--
