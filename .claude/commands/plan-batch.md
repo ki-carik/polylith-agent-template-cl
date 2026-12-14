@@ -35,6 +35,6 @@ You are the planner (`higher-tier model` role). Do not implement anything.
    Pick tiers by the Model Tier Guide: mechanical work `lower-tier model`, ordinary TDD
    work `mid-tier model`, risky cross-cutting work (security, money, data migration,
    performance) `higher-tier model`. Reviewer is always `higher-tier model`.
-6. Keep vendor and model names out of every repo file.
+6. Every edge case the Review Prompt attacks has its expected result in `spec/plan.md`; write invisible characters as escapes (`U+00A0`), never raw. Keep vendor and model names out of every repo file.
 7. Commit only the two spec files: `git commit -m "docs(spec): plan batch N <summary>"`.
    Then tell the user the batch number and that `/run-batches N` will execute it.

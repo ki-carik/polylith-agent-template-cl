@@ -105,7 +105,7 @@ add a tracker row, and point at the spec/plan.md sections it builds)
 Read `AGENTS.md`, `spec/polylith-guide.md`, Section(s) <x.y> of `spec/plan.md`, and <the exact existing files/functions to read first>.
 Execute ONLY Batch N (<decisions already made with the product owner>):
 
-1. `<brick>` (TDD in the live nREPL): <functions + arities + behaviour>. Tests first: <edge cases that must be covered>; run them, see them fail, record the Red evidence.
+1. `<brick>` (TDD in the live nREPL): <functions + arities + behaviour>. Tests first: <edge cases that must be covered>; create the thin `ifc` over a stub `core` returning nil, run the tests, see each fail on its own assertion, record the Red evidence (mutation-check tests that go through a shared setup helper, AGENTS.md 3.2).
 2. `<brick or base>` (TDD, Red evidence): <...>.
 3. Docs: bring `spec/plan.md` Section(s) <x.y> in line with what was built; README if user-visible.
 4. Real browser (if UI): <exact scenarios, sizes, languages> per `docs/browser-testing.md`; stop the browser afterwards.

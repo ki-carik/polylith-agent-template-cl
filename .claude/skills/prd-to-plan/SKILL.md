@@ -77,6 +77,9 @@ Rules for each batch:
 
 ## 7. Check your own work before committing
 
+- Every edge case a Review Prompt tells the reviewer to attack has its expected result written in `spec/plan.md` (e.g. text after the first EDN form: rejected or ignored?), and every error key a contract uses appears in the plan's error-key list.
+- Invisible or unusual characters in the spec are written as escapes (`U+00A0`, `U+2028`), never pasted raw.
+
 - Every `R`/`N` requirement maps to at least one brick and batch; every brick in the plan is built by some batch; no batch depends on a later one.
 - Every contract in a batch prompt exists in `spec/plan.md` with the same names and arities.
 - No `{{...}}` placeholders remain in `AGENTS.md`, `spec/plan.md` or `spec/batches.md` (other than the batch template comment); no AI vendor or model names in any repo file; tracker rows match batch sections.

@@ -50,9 +50,9 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
   `clj-nrepl-eval --discover-ports` (run from the repo directory) lists the REPLs it can see, for a manual check.
 - **Classpath Refresh Rule**: after editing `deps.edn` (a new `:local/root` brick or Maven dependency), an older nREPL JVM does NOT see the new paths. Verify with:
   ```bash
-  clj-nrepl-eval -p "$NREPL_PORT" '(clojure.java.io/resource "{{TOP_NS_PATH}}/<brick>/ifc.cljc")'
+  clj-nrepl-eval -p "$NREPL_PORT" '(clojure.java.io/resource "{{TOP_NS_PATH}}/<brick>/ifc_test.cljc")'
   ```
-  If `nil`: `NREPL_PORT=$(scripts/nrepl.sh restart)`. Otherwise keep the same nREPL alive across all Red -> Green -> Refactor cycles of the batch.
+  (check the test file: tests exist before the `ifc` does). If `nil`: `NREPL_PORT=$(scripts/nrepl.sh restart)`. Otherwise keep the same nREPL alive across all Red -> Green -> Refactor cycles of the batch.
 - **Never stop processes by a generic pattern** (`pkill -f nrepl`, `pkill java`): other workspaces run REPLs too. Stop what you started by its PID.
 
 ### 3.2 Red -> Green -> Refactor Cycle
@@ -65,8 +65,9 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
      (clojure.test/run-tests '{{TOP_NS}}.<brick>.ifc-test)
      EOF
      ```
-   - Confirm the new test fails for the expected reason before writing implementation code.
-   - **Record the Red evidence**: for each new or changed test, keep the test name and the 1-3 key lines of its failing output (the `FAIL in ...` / `ERROR in ...` line and the expected/actual or exception message). It goes into the batch's Executor Notes. A test that never failed proves nothing: if a new test passes on first run, say why (e.g. it pins existing behaviour) or make it stricter until it can fail.
+   - Confirm the new test fails for the expected reason before writing implementation code. For a new brick, first create the thin `ifc` over a stub `core` whose functions return `nil`, so each test fails on its own assertion; "namespace not found" is one error for the whole file and is not per-test Red evidence.
+   - Tests that run through a shared setup helper often error inside the helper, so their real assertions never fail visibly. For those, add a **mutation check** after Green: break the rule in `core` (e.g. reorder a validation, drop a limit), confirm the matching test fails, record that line, revert.
+   - **Record the Red evidence**: for each new or changed test, keep the test name and the 1-3 key lines of its failing output (use `grep -a` when extracting it: test output with a NUL byte makes plain `grep` treat it as binary and print nothing) (the `FAIL in ...` / `ERROR in ...` line and the expected/actual or exception message). It goes into the batch's Executor Notes. A test that never failed proves nothing: if a new test passes on first run, say why (e.g. it pins existing behaviour) or make it stricter until it can fail.
    - `.cljs`-only code (browser engines) is tested with `npm run test:cljs` (shadow-cljs `:node-test`); run a single namespace with `node target/cljs-test/node-tests.js --test=<ns>`.
 2. **Green (Minimal Implementation)**:
    - Implement the simplest pure logic that satisfies the tests.
