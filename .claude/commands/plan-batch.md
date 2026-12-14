@@ -26,12 +26,12 @@ You are the planner (`higher-tier model` role). Do not implement anything.
    - an **Execution Prompt**: what to read first (files and functions), numbered TDD steps
      per brick with the edge cases tests must cover (tests first, run and seen failing, Red
      evidence recorded), docs to update, real-browser
-     scenarios if there is UI, the Clean-Room Pre-Commit Gate, then tick + Executor Notes
+     scenarios if there is UI, the Clean-Room Pre-Commit Gate (`scripts/gate.sh --release`), then tick + Executor Notes
      (files, Red evidence per new test, test summary) + the exact `feat(batch-N): ...` commit message, "Do not push or deploy",
    - a **Review Prompt** with an `[Executor Notes — Batch N]` placeholder (including Red
      evidence), a check that every new test has plausible Red evidence, what to verify in
      `git show HEAD`, the risky edge cases to attack in the live nREPL, browser re-checks,
-     the gate, and the exact `review(batch-N): ...` commit message.
+     the gate, the exact `review(batch-N): ...` commit message and `git tag stable-batch-N`.
    Pick tiers by the Model Tier Guide: mechanical work `lower-tier model`, ordinary TDD
    work `mid-tier model`, risky cross-cutting work (security, money, data migration,
    performance) `higher-tier model`. Reviewer is always `higher-tier model`.

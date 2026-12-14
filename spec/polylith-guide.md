@@ -9,12 +9,16 @@ The Polylith conventions this workspace follows (from `polylith/clj-poly` practi
 ```text
 {{PROJECT_NAME}}/
 ├── workspace.edn              ; Polylith metadata (:top-namespace "{{TOP_NS}}", :interface-ns "ifc", :dialects ["clj" "cljs"])
-├── deps.edn                   ; Root development workspace (:dev, :test, :cljs, :nrepl, :poly, :build aliases)
+├── deps.edn                   ; Root development workspace (:dev, :test, :nrepl, :poly, :build, :lint, :fmt, :cljs aliases)
 ├── build.clj                  ; tools.build uberjar for a project (clojure -T:build uber)
 ├── package.json               ; NPM deps + shadow-cljs scripts (only if the workspace has ClojureScript)
-├── shadow-cljs.edn            ; Reads source paths from deps.edn (:deps {:aliases [:dev :cljs]})
+├── shadow-cljs.edn            ; Reads source paths from deps.edn (:deps {:aliases [:dev :cljs :test]})
+├── .clj-kondo/config.edn      ; Lint rules; library configs are imported into .clj-kondo/imports
+├── .cljfmt.edn                ; Formatting rules (checked by the gate)
+├── .github/workflows/ci.yml   ; Runs scripts/gate.sh --release on every push
+├── scripts/gate.sh            ; The Clean-Room Pre-Commit Gate (one command)
 ├── development/
-│   ├── src/dev.clj            ; REPL lifecycle helpers: (start!), (stop!), (restart!), (status)
+│   ├── src/dev.clj            ; REPL lifecycle: ordered parts [key start-fn stop-fn]; (start!) (stop!) (restart!) (status)
 │   └── test/                  ; Workspace-level tests (e2e helpers, dev smoke)
 ├── components/                ; Reusable single-responsibility building blocks
 │   └── <name>/                ; deps.edn, src/{{TOP_NS_PATH}}/<name>/{ifc,core}.clj[cs], test/...
@@ -109,6 +113,7 @@ In `projects/<name>/deps.edn`: list only the bricks that artifact needs, as `:lo
 
 | Command | Purpose |
 |---|---|
+| `scripts/gate.sh [--release]` | The whole gate: everything below that applies, plus lint, format and ClojureScript checks. |
 | `clojure -M:poly check` | Validates structure, `ifc` usage, missing deps and cycles. Must exit 0 for every batch. |
 | `clojure -M:poly info` | Table of bases, components, projects and change status. |
 | `clojure -M:poly deps` | Component-to-component dependency matrix. |

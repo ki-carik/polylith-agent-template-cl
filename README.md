@@ -6,17 +6,21 @@ A starting kit for Clojure / ClojureScript **Polylith** projects built by AI cod
 
 | Path | What it is |
 |---|---|
+| `workspace.edn`, `deps.edn`, `development/`, `shadow-cljs.edn`, `package.json` | A working, empty Polylith workspace with pinned versions (Clojure 1.12.8, clj-poly 0.3.33, nREPL 1.8.0, shadow-cljs 3.6.0, clj-kondo, cljfmt, tools.build). `development/src/dev.clj` is a small start/stop lifecycle with tests. Passes the gate as soon as it is committed. |
+| `scripts/gate.sh` | The Clean-Room Pre-Commit Gate as one command: `poly check`, `poly test :all :dev`, clj-kondo (library configs imported), cljfmt, and, once there is ClojureScript, shadow compile/release with zero warnings plus `npm run test:cljs`. `--release` also builds every project's jar; `--fix-format` reformats. |
+| `.github/workflows/ci.yml` | Runs `scripts/gate.sh --release` on every push and pull request. |
+| `.clj-kondo/config.edn`, `.cljfmt.edn` | Lint and format rules the gate enforces. |
 | `AGENTS.md` | Rules every agent reads first: Polylith invariants (`ifc`, both dialects, brick boundaries), live nREPL TDD with dynamic port discovery, the Clean-Room Pre-Commit Gate, the batch loop, and slots for your product/UI invariants. |
 | `spec/polylith-guide.md` | Workspace layout, brick anatomy, `deps.edn` wiring, `poly` commands, common pitfalls. |
 | `spec/plan.md` | Spec skeleton: product summary, workspace deps, one contract section per brick, bases/projects, UI, operations. |
-| `spec/batches.md` | Batch tracker, tier guide, a complete Batch 1 (workspace scaffold), and a copyable template for every later batch. |
+| `spec/batches.md` | Batch tracker, tier guide, a complete Batch 1 (check the workspace and pin the product's libraries), and a copyable template for every later batch. |
 | `.claude/skills/prd-to-plan/` + `docs/prd-template.md` | `/prd-to-plan [prd.md]`: digest a PRD into a requirements-traced `spec/plan.md`, the `AGENTS.md` invariants and every batch with its executor and review prompts. On an existing plan it adds only the new or changed parts as new batches. |
 | `.claude/commands/plan-batch.md` | `/plan-batch <feature>`: plan a change into `spec/plan.md` and add it as the next batch (prompts name real functions; commits `docs(spec): ...`). |
 | `.claude/commands/run-batches.md` | `/run-batches N [M]`: run each batch's executor then reviewer, verify the commits and checkboxes, retry/escalate, clean up leftover processes. |
 | `scripts/agent.sh` + `scripts/agents.conf.example` | Maps a tier (`lower-/mid-/higher-tier model`) to a headless agent CLI and model; `self` means "the session running `/run-batches` does it in a fresh subagent". |
 | `scripts/init.sh` | Fills `{{PROJECT_NAME}}` / `{{TOP_NS}}` and lists the remaining placeholders. |
 | `docs/browser-testing.md` + `scripts/browser/cdp.mjs` | Headless Chromium over CDP (no dependencies): phone viewports, trusted taps, layout/clipping checks, console errors, audio level in dBFS, and how to stop the browser reliably. |
-| `build.clj` | `clojure -T:build uber` packages any `projects/<name>` into one runnable jar. |
+| `build.clj` | `clojure -T:build uber [:project '"name"']` packages `projects/<name>` (default `server`) into one runnable jar, once that project exists. |
 | `extras/deploy-ec2/` | Optional: one small EC2 instance + Caddy HTTPS + SSM deploys, with the one-time AWS setup. |
 
 ## Start a new project
@@ -27,7 +31,10 @@ rm -rf .git && git init
 scripts/init.sh my-project myns          # project name + top namespace (see below); creates scripts/agents.conf
 $EDITOR scripts/agents.conf               # map tiers to your agent CLIs (or leave all = self)
 git add -A && git commit -m "chore: start from polylith agent template"
+scripts/gate.sh                           # should pass on the empty workspace
 ```
+
+poly reads git history, so commit before the first `scripts/gate.sh`. Delete `shadow-cljs.edn` and `package.json` if the project will have no browser code (Batch 1 does this when the plan says so).
 
 Prerequisites: JDK 21+, Clojure CLI, `clj-kondo`, `clj-nrepl-eval` and `clj-paren-repair` (clojure-mcp-light), Node 22+ and Chromium for ClojureScript/UI work.
 

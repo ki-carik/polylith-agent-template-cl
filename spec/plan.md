@@ -28,9 +28,10 @@ See `spec/polylith-guide.md` Section 2 (`:top-namespace "{{TOP_NS}}"`, `:interfa
 | `:nrepl` | `nrepl.cmdline` without `--port` (writes `.nrepl-port`) |
 | `:poly` | `polylith/clj-poly` CLI |
 | `:build` | `tools.build` (`clojure -T:build uber`) |
+| `:lint` / `:fmt` | clj-kondo and cljfmt (used by `scripts/gate.sh`) |
 | `:cljs` | shadow-cljs + UI libraries (only with ClojureScript) |
 
-Pinned library versions: {{list them here once chosen, so no agent guesses}}.
+The skeleton already pins Clojure and the tooling. Product libraries (exact versions, looked up, never guessed): {{list them here; Batch 1 adds them}}.
 
 ### 2.3 `package.json` & `shadow-cljs.edn` (only with ClojureScript)
 Builds: `:app` (browser) and `:test` (`:node-test`, `:ns-regexp "-test$"`). Scripts: `watch`, `compile`, `release`, `test:cljs`.

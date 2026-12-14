@@ -1,0 +1,14 @@
+{:top-namespace "{{TOP_NS}}"
+ :interface-ns "ifc"
+ :default-profile-name "default"
+ :dialects ["clj" "cljs"]
+ :compact-views #{}
+ :vcs {:name "git"
+       :auto-add false}
+ ;; Reviewers tag each verified batch `stable-batch-N`; plain `poly test` and
+ ;; `poly info` then show only what changed since the last reviewed batch.
+ :tag-patterns {:stable "stable-*"
+                :release "v[0-9]*"}
+ ;; Add each deployable project here as it is created, e.g.
+ ;; "server" {:alias "server"}
+ :projects {"development" {:alias "dev"}}}

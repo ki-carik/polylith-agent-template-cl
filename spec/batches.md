@@ -23,6 +23,8 @@ New batches are added with `/plan-batch <feature>` (plan first, then the batch, 
 - Start with the listed Executor Tier; escalate one tier only if the cheaper tier fails twice.
 - Keep sessions short: a fresh session per prompt, reading only `AGENTS.md`, `spec/polylith-guide.md` and the relevant sections of `spec/plan.md`.
 - Never hardcode an nREPL port — always `clj-nrepl-eval --discover-ports` (and restart the nREPL whenever `deps.edn` changes).
+- The gate is one command, `scripts/gate.sh --release`, run from a cold shell; CI re-runs it on every push.
+- Reviewers tag each verified batch `stable-batch-N`, so `clojure -M:poly info` and plain `poly test` show what changed since the last reviewed state.
 - Executors finish by committing. If an executor runs out of turns after ticking `Executed` but before committing, re-running the same prompt lets it verify and commit.
 - Batches never `git push` or deploy unless their prompt says so.
 
@@ -32,11 +34,11 @@ New batches are added with `/plan-batch <feature>` (plan first, then the batch, 
 
 | Batch | Scope | Executor Tier | Reviewer Tier | Executed | Reviewed |
 |---|---|---|---|---|---|
-| **1** | Polylith workspace scaffold (`workspace.edn`, `deps.edn`, `build.clj`, `dev.clj`, `.gitignore`, optional shadow-cljs) | 🟡 `mid-tier model` | 🔴 `higher-tier model` | `[ ]` | `[ ]` |
+| **1** | Workspace check & product libraries (pin the plan's libraries, drop ClojureScript setup if unused) | 🟡 `mid-tier model` | 🔴 `higher-tier model` | `[ ]` | `[ ]` |
 
 ---
 
-## Batch 1 — Polylith Workspace & Live nREPL Scaffold
+## Batch 1 — Workspace Check & Product Libraries
 
 - **Suggested Executor**: 🟡 `mid-tier model`
 - **Suggested Reviewer**: 🔴 `higher-tier model`
@@ -46,22 +48,20 @@ New batches are added with `/plan-batch <feature>` (plan first, then the batch, 
 ### Batch 1 — Execution Prompt
 ```text
 Read `AGENTS.md`, `spec/polylith-guide.md` and Section 2 of `spec/plan.md`.
-Execute ONLY Batch 1 (workspace scaffold, no product bricks yet):
+Execute ONLY Batch 1 (no product bricks yet). The workspace skeleton (`workspace.edn`, `deps.edn`, `development/src/dev.clj` + its tests, `shadow-cljs.edn`, `package.json`, lint/format config, `scripts/gate.sh`) already exists and passes the gate: keep its structure, aliases and the `ifc` / dialect settings.
 
-1. Create `workspace.edn` exactly as `spec/polylith-guide.md` Section 2 shows (top namespace `{{TOP_NS}}`, `:interface-ns "ifc"`, `:dialects ["clj" "cljs"]`).
-2. Create root `deps.edn` with the `:dev`, `:test`, `:nrepl` (no `--port`), `:poly` and `:build` aliases from `spec/plan.md` 2.2, using the pinned versions listed there. Keep the provided `build.clj`.
-3. Create `development/src/dev.clj` with `start!`, `stop!`, `restart!` and `status` (no-ops until a base exists, documented as such) and `development/test/dev_test.clj` covering them.
-4. If the plan uses ClojureScript: `package.json` and `shadow-cljs.edn` (`:deps {:aliases [:dev :cljs]}`, `:app` and `:test` builds, `test:cljs` script).
-5. Complete `.gitignore` per `spec/plan.md` 2.4 (keep `scripts/agents.conf` ignored).
-6. Start `clojure -M:dev:test:nrepl` in the background, discover the port with `clj-nrepl-eval --discover-ports`, and prove the loop works: a failing then passing test in `dev_test.clj` (Red -> Green), keeping the failing output as Red evidence.
-7. Run the Clean-Room Pre-Commit Gate (`clojure -M:poly check`, `clojure -M:poly test :all :dev`, `clj-kondo --lint components bases development`, plus `npx shadow-cljs compile app` and `npm run test:cljs` when ClojureScript is set up).
-8. Update `spec/batches.md` (`[x] Executed` in the section and the tracker + `[Executor Notes]` in the Review Prompt, including the Red evidence), check `git status` has no ignored artifacts, and `git commit -m "feat(batch-1): polylith workspace scaffold"`. Stop the nREPL you started.
+1. Run `scripts/gate.sh` from a cold shell and confirm it passes before you change anything.
+2. Red: add `development/test/libs_test.clj` that requires one main namespace of each library `spec/plan.md` 2.2 lists for the JVM side and makes one trivial call. Run it in a fresh nREPL (`clojure -M:dev:test:nrepl` in the background, `clj-nrepl-eval --discover-ports`): it must fail to load. Record the Red evidence.
+3. Green: add those libraries to the `:dev` alias in `deps.edn` with the pinned versions from `spec/plan.md` 2.2 (restart the nREPL: the Classpath Refresh Rule), and re-run until the test passes. Browser libraries go in `package.json` (npm) or the `:cljs` alias (ClojureScript libraries), also pinned.
+4. If the plan has no browser code: delete `shadow-cljs.edn`, `package.json` and the `:cljs` alias, and say so in the notes.
+5. Run `scripts/gate.sh`; it imports library lint configs into `.clj-kondo/imports`: commit those.
+6. Update `spec/batches.md` (`[x] Executed` in the section and the tracker + `[Executor Notes]` in the Review Prompt, including the Red evidence), check `git status` has no ignored artifacts, and `git commit -m "feat(batch-1): pin product libraries"`. Stop the nREPL you started.
 ```
 
 ### Batch 1 — Review Prompt
 ```text
 Read `AGENTS.md`, `spec/polylith-guide.md` and Section 2 of `spec/plan.md`.
-You are the `higher-tier model` reviewing Batch 1 (workspace scaffold).
+You are the `higher-tier model` reviewing Batch 1 (workspace check & product libraries).
 
 [Executor Notes — Batch 1]
 - Files: (created/modified)
@@ -69,10 +69,10 @@ You are the `higher-tier model` reviewing Batch 1 (workspace scaffold).
 - Tests: (summary)
 - Subtle areas: 
 
-1. Check the Red evidence is present and matches the tests. Inspect `git show HEAD`. Verify `workspace.edn` (`ifc`, both dialects), alias contents, pinned versions, no hardcoded nREPL port anywhere, `.gitignore` coverage, no vendor/model names in repo files.
-2. Start a fresh nREPL from a cold shell and confirm `clj-nrepl-eval --discover-ports` finds it; confirm `clojure -T:build uber` resolves (even if there is no project yet, it must fail with a clear message rather than a stack trace).
-3. Run the Clean-Room Pre-Commit Gate.
-4. Fix any issues (TDD), tick `[x] Reviewed` (section and tracker), add Reviewer Notes, and `git commit -m "review(batch-1): verify workspace scaffold"`.
+1. Check the Red evidence is present and matches the tests. Inspect `git show HEAD`. Verify every version matches `spec/plan.md` 2.2 exactly (no ranges, no `RELEASE`/`LATEST`, no snapshots), that `workspace.edn` still has `ifc` and both dialects, no hardcoded nREPL port anywhere, `.gitignore` coverage, no vendor/model names in repo files, and that the ClojureScript setup was kept or removed as the plan says.
+2. Start a fresh nREPL from a cold shell and confirm `clj-nrepl-eval --discover-ports` finds it and the new test passes there.
+3. Run `scripts/gate.sh`.
+4. Fix any issues (TDD), tick `[x] Reviewed` (section and tracker), add Reviewer Notes, `git commit -m "review(batch-1): verify product libraries"`, then `git tag stable-batch-1`.
 ```
 
 <!--
@@ -101,7 +101,7 @@ Execute ONLY Batch N (<decisions already made with the product owner>):
 2. `<brick or base>` (TDD, Red evidence): <...>.
 3. Docs: bring `spec/plan.md` Section(s) <x.y> in line with what was built; README if user-visible.
 4. Real browser (if UI): <exact scenarios, sizes, languages> per `docs/browser-testing.md`; stop the browser afterwards.
-5. Run the Clean-Room Pre-Commit Gate (`clojure -M:poly check`, `clojure -M:poly test :all :dev`, `clj-kondo --lint components bases development`, + shadow-cljs compile/release and `npm run test:cljs` when ClojureScript is involved).
+5. Run `scripts/gate.sh --release` (the Clean-Room Pre-Commit Gate) from a cold shell.
 6. Update `spec/batches.md` (`[x] Executed` in the section and tracker + `[Executor Notes]` with files, Red evidence for every new test, test summary, measurements, subtle areas) and `git commit -m "feat(batch-N): <summary>"`. Do not push or deploy.
 ```
 
@@ -120,7 +120,7 @@ You are the `higher-tier model` reviewing Batch N (<title>).
 2. Inspect `git show HEAD`. Verify Polylith boundaries, invariants from AGENTS.md Section 4/6 that this batch touches, and that existing behaviour is unchanged where the plan says so.
 3. Attack it in the live nREPL: <the risky edge cases>.
 4. Real browser (if UI): <what must be re-checked>.
-5. Run the Clean-Room Pre-Commit Gate.
-6. Fix any bugs (TDD: failing test first), tick `[x] Reviewed` (section and tracker), add Reviewer Notes, and `git commit -m "review(batch-N): <summary>"`. Do not push or deploy.
+5. Run `scripts/gate.sh --release` from a cold shell.
+6. Fix any bugs (TDD: failing test first), tick `[x] Reviewed` (section and tracker), add Reviewer Notes, `git commit -m "review(batch-N): <summary>"`, then `git tag stable-batch-N`. Do not push or deploy.
 ```
 -->

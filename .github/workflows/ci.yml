@@ -1,0 +1,44 @@
+# Re-runs the Clean-Room Pre-Commit Gate on every push and pull request, so a
+# batch that claims "gate passed" is checked outside the agent's own session.
+name: gate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # poly reads git history and stable-* tags
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: DeLaGuardo/setup-clojure@13.8.0
+        with:
+          cli: latest
+          clj-kondo: latest
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Cache Maven, gitlibs and npm
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+            ~/.npm
+            .clj-kondo/.cache
+          key: deps-${{ runner.os }}-${{ hashFiles('deps.edn', '**/deps.edn', 'package-lock.json') }}
+          restore-keys: deps-${{ runner.os }}-
+
+      - name: Gate
+        run: scripts/gate.sh --release

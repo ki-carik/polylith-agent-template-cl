@@ -70,19 +70,11 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
    - If you hit unbalanced parentheses after an edit, run `clj-paren-repair <path-to-file>`.
 3. **Refactor & Clean-Room Pre-Commit Gate**:
    - Keep functions small (~25-30 lines max), pure where possible, and well named.
-   - Before committing ANY batch, run cold-start CLI verification so stale REPL vars cannot hide missing `:require`s or boundary leaks:
+   - Before committing ANY batch, run the gate from a cold shell so stale REPL vars cannot hide missing `:require`s or boundary leaks:
      ```bash
-     clojure -M:poly check
-     clojure -M:poly test :all :dev
-     clj-kondo --lint components bases development
+     scripts/gate.sh --release
      ```
-   - When the workspace has ClojureScript, ALSO run:
-     ```bash
-     npx shadow-cljs compile app
-     npx shadow-cljs release app      # advanced compilation catches missing ^js hints
-     npm run test:cljs
-     ```
-     and confirm zero compile errors or warnings.
+     It runs, failing on the first error: `poly check`, `poly test :all :dev`, `clj-kondo` (with library configs imported), `cljfmt check`, and, once the workspace has ClojureScript, `shadow-cljs compile app` and `release app` with zero warnings allowed (advanced compilation catches missing `^js` hints) plus `npm run test:cljs`; `--release` also builds every project's uberjar. Formatting problems: `scripts/gate.sh --fix-format`. CI runs the same script on every push, so "gate passed" in your notes must be true.
 4. **Real browser check for UI work**: unit tests miss layout, audio, WebGL and minification bugs. Follow `docs/browser-testing.md` (headless Chromium over CDP) at the phone sizes in Section 6, and stop every browser, dev server and nREPL you started when done.
 
 ---
@@ -113,14 +105,14 @@ Work is planned in `spec/plan.md` and cut into batches in `spec/batches.md`, eac
 ### Step-by-Step Loop Per Batch
 1. **Plan** (`higher-tier model`, or `/plan-batch`): add the feature contract to `spec/plan.md`, then a new batch (tracker row + Execution Prompt + Review Prompt) to `spec/batches.md`, and commit `docs(spec): plan batch N <summary>`.
 2. **Execute** (suggested executor tier, `/run-batches N` automates 2-3):
-   - Complete Batch N using Live nREPL TDD + the Clean-Room Pre-Commit Gate.
+   - Complete Batch N using Live nREPL TDD + the Clean-Room Pre-Commit Gate (`scripts/gate.sh --release`).
    - Update `spec/batches.md`: tick `- [x] Executed` (section and tracker table) and fill the **Executor Notes** in the Review Prompt with the exact files changed, the **Red evidence** for every new test, the test summary, measurements and subtle areas for the reviewer.
    - Verify `git status` has no ignored/temp artifacts (`.nrepl-port`, `.cpcache/`, `.shadow-cljs/`, `node_modules/`, compiled JS, data files) and commit `feat(batch-N): <concise summary>`.
 3. **Review & Fix** (`higher-tier model`):
    - Inspect `git show HEAD`, check Polylith boundaries, attack edge cases in the live nREPL, and verify every requirement in `spec/plan.md` + `AGENTS.md`.
    - Check the **Red evidence**: every new test in the diff has a recorded failure that matches what it asserts. For a missing or implausible one, temporarily break the code under test (or revert it with `git stash`) and confirm the test fails; strengthen tests that cannot fail.
    - Fix defects, missing edge-case tests, boundary leaks or lint warnings directly via TDD.
-   - Run the Clean-Room Pre-Commit Gate, tick `- [x] Reviewed`, add Reviewer Notes, and commit `review(batch-N): <summary>`.
+   - Run the Clean-Room Pre-Commit Gate (`scripts/gate.sh --release`), tick `- [x] Reviewed`, add Reviewer Notes, commit `review(batch-N): <summary>`, and tag it `git tag stable-batch-N` (Polylith's `stable-*` tags mark the last verified state).
 4. **Never** `git push`, deploy, or touch production from a batch unless the batch prompt says so.
 
 ---

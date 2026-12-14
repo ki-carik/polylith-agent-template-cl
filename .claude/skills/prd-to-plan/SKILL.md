@@ -55,7 +55,7 @@ List ambiguities, contradictions and missing decisions. Ask the user (one batch 
 
 ## 6. Cut the batches
 
-Keep Batch 1 (workspace scaffold), adjusting it to the chosen libraries. Then order by dependency:
+The workspace skeleton already exists and passes `scripts/gate.sh`. Keep Batch 1 (workspace check & product libraries), filling in the chosen libraries; if the product has no browser code, keep its step that deletes the ClojureScript setup. Then order by dependency:
 1. shared domain `.cljc` components (small, pure, quick wins),
 2. server-side state and persistence components,
 3. server base and the deployable project (with an e2e smoke helper in `development/`),
@@ -66,8 +66,8 @@ Keep Batch 1 (workspace scaffold), adjusting it to the chosen libraries. Then or
 Rules for each batch:
 - **One session of work**: 1-3 bricks or one vertical slice, independently testable, ending in a commit. Split anything bigger.
 - **Tier**: `lower-tier model` for mechanical work that copies an existing pattern (dictionaries, wiring), `mid-tier model` for ordinary TDD work, `higher-tier model` for risky cross-cutting work (security, money, concurrency, data migration, performance). The reviewer is always `higher-tier model`.
-- **Execution Prompt**, following the template at the bottom of `spec/batches.md`: what to read first (exact plan sections and existing files), numbered TDD steps per brick with the edge cases the tests must cover (tests first, run and seen failing, Red evidence recorded per AGENTS.md 3.2), docs to update, real-browser scenarios when there is UI (`docs/browser-testing.md`), the Clean-Room Pre-Commit Gate, then tick + Executor Notes (files, Red evidence per new test, test summary) + the exact `feat(batch-N): ...` commit message and "Do not push or deploy".
-- **Review Prompt**: an `[Executor Notes — Batch N]` placeholder (including Red evidence), a check that every new test has plausible Red evidence, what to verify in `git show HEAD`, the risky edge cases to attack in the live nREPL, browser re-checks, the gate, and the exact `review(batch-N): ...` commit message.
+- **Execution Prompt**, following the template at the bottom of `spec/batches.md`: what to read first (exact plan sections and existing files), numbered TDD steps per brick with the edge cases the tests must cover (tests first, run and seen failing, Red evidence recorded per AGENTS.md 3.2), docs to update, real-browser scenarios when there is UI (`docs/browser-testing.md`), the Clean-Room Pre-Commit Gate (`scripts/gate.sh --release`), then tick + Executor Notes (files, Red evidence per new test, test summary) + the exact `feat(batch-N): ...` commit message and "Do not push or deploy".
+- **Review Prompt**: an `[Executor Notes — Batch N]` placeholder (including Red evidence), a check that every new test has plausible Red evidence, what to verify in `git show HEAD`, the risky edge cases to attack in the live nREPL, browser re-checks, the gate, the exact `review(batch-N): ...` commit message, and `git tag stable-batch-N`.
 - Add a tracker row per batch; leave every box `[ ]`.
 
 ## 7. Check your own work before committing

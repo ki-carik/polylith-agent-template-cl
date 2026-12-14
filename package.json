@@ -1,0 +1,15 @@
+{
+  "name": "{{PROJECT_NAME}}",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "watch": "shadow-cljs watch app",
+    "compile": "shadow-cljs compile app",
+    "release": "shadow-cljs release app",
+    "test:cljs": "shadow-cljs compile test && node target/cljs-test/node-tests.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "shadow-cljs": "3.6.0"
+  }
+}
