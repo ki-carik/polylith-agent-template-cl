@@ -65,7 +65,7 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
      (clojure.test/run-tests '{{TOP_NS}}.<brick>.ifc-test)
      EOF
      ```
-   - Confirm the new test fails for the expected reason before writing implementation code. For a new brick, first create the thin `ifc` over a stub `core` whose functions return `nil`, so each test fails on its own assertion; "namespace not found" is one error for the whole file and is not per-test Red evidence.
+   - Confirm the new test fails for the expected reason before writing implementation code. For a new brick, first create the thin `ifc` over a stub `core` whose functions return `nil` (or a plausible wrong value where `nil` would make a shared test helper throw), so each test fails on its own assertion; "namespace not found" is one error for the whole file and is not per-test Red evidence.
    - Tests that run through a shared setup helper often error inside the helper, so their real assertions never fail visibly. For those, add a **mutation check** after Green: break the rule in `core` (e.g. reorder a validation, drop a limit), confirm the matching test fails, record that line, revert.
    - **Record the Red evidence**: for each new or changed test, keep the test name and the 1-3 key lines of its failing output (use `grep -a` when extracting it: test output with a NUL byte makes plain `grep` treat it as binary and print nothing) (the `FAIL in ...` / `ERROR in ...` line and the expected/actual or exception message). It goes into the batch's Executor Notes. A test that never failed proves nothing: if a new test passes on first run, say why (e.g. it pins existing behaviour) or make it stricter until it can fail.
    - `.cljs`-only code (browser engines) is tested with `npm run test:cljs` (shadow-cljs `:node-test`); run a single namespace with `node target/cljs-test/node-tests.js --test=<ns>`.
@@ -79,7 +79,7 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
      ```bash
      scripts/gate.sh --release
      ```
-     The first cold run downloads dependencies and can take several minutes; later runs take about 2. It runs, failing on the first error: `poly check`, `poly test :all :dev`, `clj-kondo` (with library configs imported), `cljfmt check`, and, once the workspace has ClojureScript, `shadow-cljs compile app` and `release app` with zero warnings allowed (advanced compilation catches missing `^js` hints) plus `npm run test:cljs`; `--release` also builds every project's uberjar. Formatting problems: `scripts/gate.sh --fix-format`. CI runs the same script on every push, so "gate passed" in your notes must be true.
+     The first cold run downloads dependencies and can take several minutes; later runs take about 2. It runs, failing on the first error: `poly check`, `poly test :all :dev`, `clj-kondo` (with library configs imported), `cljfmt check`, and, once the workspace has ClojureScript, `shadow-cljs compile app` and `release app` with zero warnings allowed (advanced compilation catches missing `^js` hints) plus `npm run test:cljs`; `--release` also builds every project's uberjar. Formatting problems: `scripts/gate.sh --fix-format`. CI runs the same script on every push, so "gate passed" in your notes must be true. The gate fails on clj-kondo warnings and errors; fix the `info` findings it prints too.
 4. **Real browser check for UI work**: unit tests miss layout, audio, WebGL and minification bugs. Follow `docs/browser-testing.md` (headless Chromium over CDP) at the phone sizes in Section 6, and stop every browser, dev server and nREPL you started when done.
 
 ---
@@ -88,7 +88,7 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
 
 Rules 1-4 apply to every project and always stay. Add the product's own rules from rule 5 on during planning; keep each one testable.
 
-1. **Untrusted input parsing**: ALWAYS parse untrusted EDN with `clojure.edn/read-string`, NEVER `clojure.core/read-string`. Cap untrusted message size before parsing.
+1. **Untrusted input parsing**: ALWAYS parse untrusted EDN with the `clojure.edn` reader (`read-string`, or `read` on a pushback reader), NEVER `clojure.core/read-string`. Cap the message size before parsing, accept exactly one form per message (trailing non-whitespace is invalid), reject tagged literals you did not ask for, and use fixed-precision `int?` (not `integer?`, which accepts JVM BigInts the browser cannot represent) for ids. When encoding EDN for the wire, bind every print var that changes output: `*print-length*` and `*print-level*` nil, `*print-namespace-maps*` false, `*print-readably*` true, `*print-meta*` false, and on the JVM `*print-dup*` false.
 2. **Server-authoritative rules**: limits, permissions and paid features are enforced on the server; the client is never trusted.
 3. **Secrets**: tokens and keys come from the environment (or a secret store), are compared in constant time, and never reach the browser, logs, error messages or git.
 4. **Client IP**: rate limits and logs use the TCP peer address. Trust `X-Forwarded-For` only when an explicit setting says the app runs behind your own proxy, and then only the hop that proxy appended. Check the HTTP server's defaults (http-kit: set `:legacy-unsafe-remote-addr? false`).

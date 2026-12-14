@@ -115,7 +115,7 @@ Execute ONLY Batch N (<decisions already made with the product owner>):
 
 ### Batch N — Review Prompt
 ```text
-Read `AGENTS.md` and Section(s) <x.y> of `spec/plan.md`.
+Read `AGENTS.md`, `spec/polylith-guide.md` and Section(s) <x.y> of `spec/plan.md`.
 You are the `higher-tier model` reviewing Batch N (<title>).
 
 [Executor Notes — Batch N]
