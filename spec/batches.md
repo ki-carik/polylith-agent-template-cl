@@ -74,8 +74,14 @@ You are the `higher-tier model` reviewing Batch 1 (workspace check, library pins
 1. Check the Red evidence is present and matches the tests. Inspect `git show HEAD`. Verify every version matches `spec/plan.md` 2.2 exactly (no ranges, no `RELEASE`/`LATEST`, no snapshots; in `package.json` and the root `packages[""]` entry of `package-lock.json` npm versions are exact; ranges inside dependencies' own `peerDependencies` are normal; `package-lock.json` committed), that `workspace.edn` still has `ifc` and both dialects, no hardcoded nREPL port anywhere, `.gitignore` coverage, no vendor/model names in repo files, and that the ClojureScript setup was kept or removed as the plan says. With browser code: the stub's `init!` really loads the planned UI library and `npx shadow-cljs release app` has 0 warnings.
 2. Start a fresh nREPL (`scripts/nrepl.sh restart`) and confirm `clj-nrepl-eval --discover-ports`, run from the repo directory, finds it.
 3. Run `scripts/gate.sh --release`.
-4. Fix any issues (TDD), tick `[x] Reviewed` (section and tracker), add Reviewer Notes, `git commit -m "review(batch-1): verify library pins and web-app stub"`, then `git tag stable-batch-1`. Stop every process you started. Do not push or deploy.
+4. Fix any issues (TDD), tick `[x] Reviewed` (section and tracker), fill in the Reviewer Notes below this prompt, `git commit -m "review(batch-1): verify library pins and web-app stub"`, then `git tag stable-batch-1`. Stop every process you started. Do not push or deploy.
 ```
+
+### Batch 1 — Reviewer Notes
+- Verified: 
+- Defects fixed: (each with its test name and Red evidence)
+- Gate: 
+- Open for the product owner: 
 
 <!--
 =====================================================================
@@ -124,6 +130,12 @@ You are the `higher-tier model` reviewing Batch N (<title>).
 3. Attack it in the live nREPL: <the risky edge cases>.
 4. Real browser (if UI): <what must be re-checked>.
 5. Run `scripts/gate.sh --release` from a cold shell.
-6. Fix any bugs (TDD: failing test first), tick `[x] Reviewed` (section and tracker), add Reviewer Notes, `git commit -m "review(batch-N): <summary>"`, then `git tag stable-batch-N`. Do not push or deploy.
+6. Fix any bugs (TDD: failing test first), tick `[x] Reviewed` (section and tracker), fill in the Reviewer Notes below this prompt, `git commit -m "review(batch-N): <summary>"`, then `git tag stable-batch-N`. Do not push or deploy.
 ```
+
+### Batch N — Reviewer Notes
+- Verified: (what held, briefly)
+- Defects fixed: (each with its test name and Red evidence)
+- Gate: (`scripts/gate.sh --release` result)
+- Open for the product owner: 
 -->

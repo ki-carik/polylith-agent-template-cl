@@ -98,7 +98,7 @@ Rules 1-4 apply to every project and always stay. Add the product's own rules fr
 ## 5. Multi-Agent Batch Workflow (Plan -> Execute -> Review -> Commit)
 
 Work is planned in `spec/plan.md` and cut into batches in `spec/batches.md`, each with an **Execution Prompt** and a **Review Prompt**.
-**Naming rule**: never mention specific AI vendor or model names in repo files — refer ONLY to **`lower-tier model`**, **`mid-tier model`**, or **`higher-tier model`**. The local mapping from tier to tool lives in the gitignored `scripts/agents.conf`.
+**Naming rule**: never mention specific AI vendor or model names in repo files — refer ONLY to **`lower-tier model`**, **`mid-tier model`**, or **`higher-tier model`**. Tool-mandated paths and files (such as `.claude/` or `CLAUDE.md`) and commit trailers are exempt. The local mapping from tier to tool lives in the gitignored `scripts/agents.conf`.
 
 | Tier | Cost | Best Used For |
 |---|---|---|
@@ -116,7 +116,7 @@ Work is planned in `spec/plan.md` and cut into batches in `spec/batches.md`, eac
    - Inspect `git show HEAD`, check Polylith boundaries, attack edge cases in the live nREPL, and verify every requirement in `spec/plan.md` + `AGENTS.md`.
    - Check the **Red evidence**: every new test in the diff has a recorded failure that matches what it asserts. For a missing or implausible one, temporarily break the code under test (or revert it with `git stash`) and confirm the test fails; strengthen tests that cannot fail.
    - Fix defects, missing edge-case tests, boundary leaks or lint warnings directly via TDD.
-   - Run the Clean-Room Pre-Commit Gate (`scripts/gate.sh --release`), tick `- [x] Reviewed`, add Reviewer Notes, commit `review(batch-N): <summary>`, and tag it `git tag stable-batch-N` (Polylith's `stable-*` tags mark the last verified state).
+   - Run the Clean-Room Pre-Commit Gate (`scripts/gate.sh --release`), tick `- [x] Reviewed`, fill in the batch's **Reviewer Notes** block, commit `review(batch-N): <summary>`, and tag it `git tag stable-batch-N` (Polylith's `stable-*` tags mark the last verified state).
 4. **Never** `git push`, deploy, or touch production from a batch unless the batch prompt says so.
 
 ---
