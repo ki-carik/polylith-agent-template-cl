@@ -1,20 +1,27 @@
 ---
-description: Run batches from spec/batches.md with the executor and reviewer each batch suggests.
-argument-hint: <from> [to]   e.g. 16  or  16 18
-allowed-tools: Read, Agent, Bash(git:*), Bash(scripts/agent.sh:*), Bash(bash scripts/agent.sh:*)
+name: run-batches
+description: Run one batch or a range of batches from spec/batches.md: each batch's executor, then its reviewer, with the agent and model each tier maps to in scripts/agents.conf; verify commits and checkboxes, retry or escalate, and clean up leftover processes. Use when the user asks to run, execute or review batches.
 ---
-Run batches $1 to $2 from `spec/batches.md`, one at a time, in order.
-If no second number is given, run only batch $1.
+Batches to run: $ARGUMENTS
+(If that shows a placeholder instead of real arguments, your agent does not fill them in: use the text the user wrote after the workflow name.)
+The first number is the first batch, the optional second number the last. Run them from
+`spec/batches.md` one at a time, in order. With one number, run only that batch.
 
 For each batch N, read its **Suggested Executor** and **Suggested Reviewer** tier
 (for example `mid-tier model`) and run `bash scripts/agent.sh "<tier>" "<instruction>"`
 from the repo root, in the background, and wait for it to finish (these runs take
 minutes to an hour). The script picks the agent and model for that tier from
-`scripts/agents.conf`. If it prints `self` (exit code 3), do the step yourself in a
-fresh subagent instead: give it the same instruction plus the repo path, tell it to
-follow `AGENTS.md`, to commit with the exact message the prompt names, not to stage
-untracked files that are not part of the batch, never to push or deploy, and to stop
-every process it started.
+`scripts/agents.conf`. If it prints `self` (exit code 3), the session running this
+workflow does the step:
+- If your agent can start a subagent (a fresh session with a clean context), do the step
+  in one: give it the same instruction plus the repo path, tell it to follow `AGENTS.md`,
+  to commit with the exact message the prompt names, not to stage untracked files that
+  are not part of the batch, never to push or deploy, and to stop every process it started.
+- If it cannot, do the step in this session, re-reading `AGENTS.md` and the batch prompt
+  first. A review must stay independent of the execution, so before a review in the same
+  session, read the diff cold as if someone else wrote it, and say in the Reviewer Notes
+  that it ran in the executor's session. Better: map that tier to a headless agent in
+  `scripts/agents.conf`.
 
 1. Execute (skip if its `Executed` box is already `[x]`):
    Instruction: `read @spec/batches.md run batch N executor prompt`

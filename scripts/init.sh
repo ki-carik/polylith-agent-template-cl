@@ -35,6 +35,6 @@ echo "Filled project name=$NAME and top namespace=$NS in ${#files[@]} files."
 echo "Created scripts/agents.conf (gitignored): map tiers to your agent CLIs there."
 
 echo "Placeholders left to fill (by hand or while planning):"
-grep -rnoI --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.github --exclude-dir=.claude \
+grep -rnoI --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.github --exclude-dir=.claude --exclude-dir=.agents \
   --exclude=README.md --exclude=init.sh --exclude=prd-template.md -e "${O}[^}]*${C}" . |
   grep -vF '$'"$O" | sort -u || echo "  none"

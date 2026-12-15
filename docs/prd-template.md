@@ -1,6 +1,6 @@
 # {{Product name}} — Product Requirements (PRD)
 
-Copy this file to `prd.md` at the repo root, fill it in, then run `/prd-to-plan`. Plain words are fine; numbered requirements make the plan traceable. Leave a section empty rather than guessing; the planner will ask or record an assumption.
+Copy this file to `prd.md` at the repo root, fill it in, then run the `prd-to-plan` workflow (`/prd-to-plan` where your agent has slash commands, or just ask for it). Plain words are fine; numbered requirements make the plan traceable. Leave a section empty rather than guessing; the planner will ask or record an assumption.
 
 ## 1. Problem & audience
 - Who it is for (age, role, devices, languages):

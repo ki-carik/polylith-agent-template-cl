@@ -1,12 +1,12 @@
 ---
 name: prd-to-plan
-description: Digest a PRD (prd.md or a given path) into this workspace's spec/plan.md, AGENTS.md invariants and a full spec/batches.md with executor and review prompts, ready for /run-batches. Use when the user asks to turn a PRD, product brief or requirements doc into a plan, architecture, batches or work breakdown.
-argument-hint: "[path to PRD]  (default: prd.md, PRD.md or docs/prd.md)"
+description: Digest a PRD (prd.md or a given path) into this workspace's spec/plan.md, AGENTS.md invariants and a full spec/batches.md with executor and review prompts, ready for the run-batches workflow. Use when the user asks to turn a PRD, product brief or requirements doc into a plan, architecture, batches or work breakdown.
 ---
 Turn the product requirements document into a buildable plan and a sequence of batches.
 You are the planner (`higher-tier model` role). Do not write product code.
 
-PRD path: $ARGUMENTS (if empty, use the first that exists: `prd.md`, `PRD.md`, `docs/prd.md`).
+PRD path: $ARGUMENTS (If that shows a placeholder instead of real arguments, your agent does not fill them in: use the text the user wrote after the workflow name.)
+If no path is given, use the first that exists: `prd.md`, `PRD.md`, `docs/prd.md`.
 If there is no PRD, stop and point the user at `docs/prd-template.md`.
 
 ## 1. Read everything first
@@ -17,7 +17,7 @@ If there is no PRD, stop and point the user at `docs/prd-template.md`.
 
 Decide the mode:
 - **Greenfield** (spec files still hold `{{...}}` placeholders, no bricks): write the full plan and all batches.
-- **Existing plan** (spec already filled in): do NOT rewrite it. Diff the PRD against `spec/plan.md`, list what is new or changed, confirm that list with the user, then add each change as new batches the way `/plan-batch` does (contract in `spec/plan.md` marked `(Batch N)`, then the batch). Skip to step 7.
+- **Existing plan** (spec already filled in): do NOT rewrite it. Diff the PRD against `spec/plan.md`, list what is new or changed, confirm that list with the user, then add each change as new batches the way the plan-batch workflow (`.agents/skills/plan-batch/SKILL.md`) does (contract in `spec/plan.md` marked `(Batch N)`, then the batch). Skip to step 7.
 
 ## 2. Extract the requirements
 
@@ -89,4 +89,4 @@ Rules for each batch:
 Commit only `AGENTS.md`, `spec/plan.md` and `spec/batches.md`:
 `git commit -m "docs(spec): plan <project> from PRD"` (or `docs(spec): plan batches N-M from PRD changes`).
 
-Report to the user: a one-paragraph architecture summary (bricks and how they depend), the assumptions you made, open questions, and the batch list (number, scope, executor tier). Next step: `/run-batches 1 <last>` (or the new range).
+Report to the user: a one-paragraph architecture summary (bricks and how they depend), the assumptions you made, open questions, and the batch list (number, scope, executor tier). Next step: the run-batches workflow for batches 1 to <last> (or the new range).

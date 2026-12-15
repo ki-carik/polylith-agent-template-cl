@@ -99,13 +99,24 @@ Rules 1-4 apply to every project and always stay. Add the product's own rules fr
 ## 5. Multi-Agent Batch Workflow (Plan -> Execute -> Review -> Commit)
 
 Work is planned in `spec/plan.md` and cut into batches in `spec/batches.md`, each with an **Execution Prompt** and a **Review Prompt**.
-**Naming rule**: never mention specific AI vendor or model names in repo files — refer ONLY to **`lower-tier model`**, **`mid-tier model`**, or **`higher-tier model`**. Tool-mandated paths and files (such as `.claude/` or `CLAUDE.md`) and commit trailers are exempt. The local mapping from tier to tool lives in the gitignored `scripts/agents.conf`.
+**Naming rule**: never mention specific AI vendor or model names in repo files — refer ONLY to **`lower-tier model`**, **`mid-tier model`**, or **`higher-tier model`**. Tool-mandated paths and files (such as `.claude/`, `.gemini/` or `CLAUDE.md`) and commit trailers are exempt. The local mapping from tier to tool lives in the gitignored `scripts/agents.conf`.
 
 | Tier | Cost | Best Used For |
 |---|---|---|
 | `lower-tier model` | $ | Boilerplate bricks copying an established pattern, dictionaries, mechanical wiring, lint/doc cleanups |
 | `mid-tier model` | $$ | Default TDD executor for domain bricks, servers, UI views & tests |
 | `higher-tier model` | $$$$ | Planning (`spec/plan.md`), cross-cutting audits, and **reviewing + fixing** every completed batch |
+
+### Workflows (any agent)
+The planning and batch workflows live as plain instructions in `.agents/skills/<name>/SKILL.md`, readable by any agent:
+
+| Workflow | Arguments | File |
+|---|---|---|
+| `prd-to-plan` | optional PRD path (default `prd.md`) | `.agents/skills/prd-to-plan/SKILL.md` |
+| `plan-batch` | the feature or change, in plain words | `.agents/skills/plan-batch/SKILL.md` |
+| `run-batches` | first batch number, optional last | `.agents/skills/run-batches/SKILL.md` |
+
+When the user names one of these — as `/name args`, `$name args`, "run name ...", or in their own words ("turn prd.md into a plan", "run batches 3 to 5") — read that file and follow it, treating the words after the name as its arguments. Agents with native skill support may load the same files on their own; the instructions are identical either way.
 
 ### Step-by-Step Loop Per Batch
 1. **Plan** (`higher-tier model`, or `/plan-batch`): add the feature contract to `spec/plan.md`, then a new batch (tracker row + Execution Prompt + Review Prompt) to `spec/batches.md`, and commit `docs(spec): plan batch N <summary>`.

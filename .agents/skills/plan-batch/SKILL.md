@@ -1,9 +1,10 @@
 ---
-description: Plan a feature into spec/plan.md and add it as the next batch in spec/batches.md.
-argument-hint: <feature or change, in plain words>
-allowed-tools: Read, Edit, Write, Bash(git:*), Bash(grep:*), Bash(sed:*), Bash(ls:*)
+name: plan-batch
+description: Plan one feature or change into spec/plan.md and add it as the next batch (tracker row, execution prompt, review prompt) in spec/batches.md, then commit the spec. Use when the user asks to plan, spec or add a batch for a feature, fix or change.
 ---
 Plan this change as the next batch: $ARGUMENTS
+(If that shows a placeholder instead of real arguments, your agent does not fill them in: use the text the user wrote after the workflow name.)
+If no change is given, ask the user what to plan.
 
 You are the planner (`higher-tier model` role). Do not implement anything.
 
@@ -37,4 +38,4 @@ You are the planner (`higher-tier model` role). Do not implement anything.
    performance) `higher-tier model`. Reviewer is always `higher-tier model`.
 6. Every edge case the Review Prompt attacks has its expected result in `spec/plan.md`; write invisible characters as escapes (`U+00A0`), never raw. Keep vendor and model names out of every repo file.
 7. Commit only the two spec files: `git commit -m "docs(spec): plan batch N <summary>"`.
-   Then tell the user the batch number and that `/run-batches N` will execute it.
+   Then tell the user the batch number and that the run-batches workflow for batch N will execute it.

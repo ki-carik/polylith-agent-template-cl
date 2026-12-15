@@ -11,19 +11,33 @@ A starting kit for Clojure / ClojureScript **Polylith** projects built by AI cod
 | `scripts/gate.sh` | The Clean-Room Pre-Commit Gate as one command: `poly check`, `poly test :all :dev`, clj-kondo (library configs imported), cljfmt, and, once there is ClojureScript, shadow compile/release with zero warnings plus `npm run test:cljs`. `--release` also builds every project's jar; `--fix-format` reformats. |
 | `.github/workflows/ci.yml` | Runs `scripts/gate.sh --release` on every push and pull request. |
 | `.clj-kondo/config.edn`, `.cljfmt.edn` | Lint and format rules the gate enforces. |
-| `CLAUDE.md` | Imports `AGENTS.md`, for tools that look for that file name. |
+| `CLAUDE.md`, `.gemini/settings.json` | Point agents whose default rules file is not `AGENTS.md` at it (an import, and a `context.fileName` setting). |
 | `AGENTS.md` | Rules every agent reads first: Polylith invariants (`ifc`, both dialects, brick boundaries), live nREPL TDD with dynamic port discovery, the Clean-Room Pre-Commit Gate, the batch loop, and slots for your product/UI invariants. |
 | `spec/polylith-guide.md` | Workspace layout, brick anatomy, `deps.edn` wiring, `poly` commands, the dev lifecycle, profiles for fake/live implementations, optional Malli contracts, common pitfalls. |
 | `spec/plan.md` | Spec skeleton: product summary, workspace deps, one contract section per brick, bases/projects, UI, operations. |
 | `spec/batches.md` | Batch tracker, tier guide, a complete Batch 1 (check the workspace and pin the product's libraries), and a copyable template for every later batch. |
-| `.claude/skills/prd-to-plan/` + `docs/prd-template.md` | `/prd-to-plan [prd.md]`: digest a PRD into a requirements-traced `spec/plan.md`, the `AGENTS.md` invariants and every batch with its executor and review prompts. On an existing plan it adds only the new or changed parts as new batches. |
-| `.claude/commands/plan-batch.md` | `/plan-batch <feature>`: plan a change into `spec/plan.md` and add it as the next batch (prompts name real functions; commits `docs(spec): ...`). |
-| `.claude/commands/run-batches.md` | `/run-batches N [M]`: run each batch's executor then reviewer, verify the commits and checkboxes, retry/escalate, clean up leftover processes. |
-| `scripts/agent.sh` + `scripts/agents.conf.example` | Maps a tier (`lower-/mid-/higher-tier model`) to a headless agent CLI and model; `self` means "the session running `/run-batches` does it in a fresh subagent". |
+| `.agents/skills/prd-to-plan/` + `docs/prd-template.md` | `prd-to-plan [prd.md]`: digest a PRD into a requirements-traced `spec/plan.md`, the `AGENTS.md` invariants and every batch with its executor and review prompts. On an existing plan it adds only the new or changed parts as new batches. |
+| `.agents/skills/plan-batch/` | `plan-batch <feature>`: plan a change into `spec/plan.md` and add it as the next batch (prompts name real functions; commits `docs(spec): ...`). |
+| `.agents/skills/run-batches/` | `run-batches N [M]`: run each batch's executor then reviewer, verify the commits and checkboxes, retry/escalate, clean up leftover processes. |
+| `scripts/agent.sh` + `scripts/agents.conf.example` | Maps a tier (`lower-/mid-/higher-tier model`) to a headless agent CLI and model; `self` means "the session running `run-batches` does the step itself, in a subagent if it can start one". |
+| `.claude/skills/*` | Symlinks to `.agents/skills/*`, so agents that only scan their own skills folder find the same files. Add one for any other agent that does the same. |
 | `scripts/init.sh` | Fills `{{PROJECT_NAME}}` / `{{TOP_NS}}` everywhere except README.md and itself, and lists the remaining placeholders. Safe to re-run. |
 | `docs/browser-testing.md` + `scripts/browser/cdp.mjs` | Headless Chromium over CDP (no dependencies): phone viewports, trusted taps, layout/clipping checks, console errors, audio level in dBFS, and how to stop the browser reliably. |
 | `build.clj` | `clojure -T:build uber [:project '"name"']` packages `projects/<name>` (default `server`) into one runnable jar, once that project exists. |
 | `extras/deploy-ec2/` | Optional: one small EC2 instance + Caddy HTTPS + SSM deploys, with the one-time AWS setup. |
+
+## Using it with any agent
+
+The workflows are plain Markdown in `.agents/skills/<name>/SKILL.md`, in the open `SKILL.md` format (a `name` and `description` header, then instructions). `AGENTS.md` lists them and tells every agent to read the file when you name the workflow, so they work in any agent that reads `AGENTS.md`, with or without its own skill support:
+
+- **Agents with slash commands or skills** that scan `.agents/skills/` or `.claude/skills/`: type `/prd-to-plan`, `/plan-batch add sharing`, `/run-batches 3 5`.
+- **Any other agent**: say it in words, e.g. "run the prd-to-plan workflow", "plan-batch: add sharing", "run batches 3 to 5". The agent finds the workflow through `AGENTS.md`.
+- **An agent that only scans its own folder** (e.g. `.<tool>/skills/`): add symlinks there the way `.claude/skills/` does, or rely on `AGENTS.md`.
+- **An agent whose rules file is not `AGENTS.md`**: point it at `AGENTS.md`, as `CLAUDE.md` and `.gemini/settings.json` do.
+
+`run-batches` sends each step to the headless agent CLI that `scripts/agents.conf` maps its tier to, so one batch can be executed by one tool and reviewed by another. A tier set to `self` is done by the session running the workflow, in a subagent if that agent can start one.
+
+On Windows, clone with symlinks enabled (`git config --global core.symlinks true` plus Developer Mode); otherwise `.claude/skills/` holds plain text files and those agents fall back to `AGENTS.md`.
 
 ## Start a new project
 

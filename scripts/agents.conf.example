@@ -14,7 +14,8 @@
 # ---- Tiers: which agent and model each tier in spec/batches.md uses ----
 # Format: tier.<tier name>=<agent> <model>
 # Use "default" as the model to let the agent pick its own.
-# Use "self" to have the session running /run-batches do the step in a fresh subagent.
+# Use "self" to have the session running the run-batches workflow do the step itself
+# (in a subagent if that agent can start one).
 tier.lower-tier model=self
 tier.mid-tier model=self
 tier.higher-tier model=self
