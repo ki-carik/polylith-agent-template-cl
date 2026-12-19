@@ -169,3 +169,30 @@
   (is (member "  (greet name)  Return a greeting for NAME."
               (ws.poly:map-ifc (fixture "clean") "hello")
               :test #'string=)))
+
+(test asd-with-a-nested-block-comment-is-readable
+  ;; A lone quote after the inner |# must not hide the next form's package prefix.
+  (let ((root (make-temp-repo "clean")))
+    (unwind-protect
+         (progn
+           (append-line (merge-pathnames "components/hello/fx.hello.asd" root)
+                        "#| outer #| inner |# a lone \" quote |#")
+           (append-line (merge-pathnames "components/hello/fx.hello.asd" root)
+                        "(defparameter *y* (not-loaded-pkg:thing 1))")
+           (is (null (handler-case (ws.poly:check-workspace root)
+                       (error (e) (list (princ-to-string e)))))))
+      (cleanup root))))
+
+(test affected-systems-tests-everything-after-a-toolchain-change
+  (let* ((root (make-temp-repo "comments"))
+         (all '("fx.a" "fx.development" "fx.hello" "fx.hello-cli" "fx.projects.hello-cli")))
+    (unwind-protect
+         (progn
+           (run-git root "tag" "stable-x")
+           (dolist (file '("qlfile" ".lisp-versions" "scripts/check.sh" "scripts/lisp.sh"))
+             (let ((path (merge-pathnames file root)))
+               (ensure-directories-exist path)
+               (append-line path "# changed")
+               (is (equal all (ws.poly:affected-systems root nil)) "after changing ~a" file)
+               (delete-file path))))
+      (cleanup root))))

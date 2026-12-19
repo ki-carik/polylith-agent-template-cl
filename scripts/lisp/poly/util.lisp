@@ -36,6 +36,17 @@
 (defun line-number-at (text pos)
   (1+ (count #\Newline text :end pos)))
 
+(defun block-comment-end (text pos len)
+  "Index after the #| ... |# comment that starts at POS; such comments nest."
+  (incf pos 2)
+  (let ((depth 1))
+    (loop while (and (> depth 0) (< pos len)) do
+      (let ((pair (and (< (1+ pos) len) (subseq text pos (+ pos 2)))))
+        (cond ((equal pair "#|") (incf depth) (incf pos 2))
+              ((equal pair "|#") (decf depth) (incf pos 2))
+              (t (incf pos)))))
+    (min pos len)))
+
 (defun skip-ignorable (text pos len)
   (loop
     (cond
@@ -46,19 +57,7 @@
       ((and (< (1+ pos) len)
             (char= (char text pos) #\#)
             (char= (char text (1+ pos)) #\|))
-       (incf pos 2)
-       (let ((depth 1))
-         (loop while (and (> depth 0) (< pos len)) do
-           (cond
-             ((and (< (1+ pos) len)
-                   (char= (char text pos) #\#)
-                   (char= (char text (1+ pos)) #\|))
-              (incf depth) (incf pos 2))
-             ((and (< (1+ pos) len)
-                   (char= (char text pos) #\|)
-                   (char= (char text (1+ pos)) #\#))
-              (decf depth) (incf pos 2))
-             (t (incf pos))))))
+       (setf pos (block-comment-end text pos len)))
       (t (return pos)))))
 
 (defun copy-delimited (text i n close)
@@ -96,8 +95,7 @@ Only characters within a line are removed: line numbers do not change."
                (end (cond ((char= ch #\;) (or (position #\Newline text :start i) n))
                           ((char= ch #\") (copy-delimited text i n #\"))
                           ((and (char= ch #\#) (char= next #\|))
-                           (let ((close (search "|#" text :start2 (+ i 2))))
-                             (if close (+ close 2) n)))
+                           (block-comment-end text i n))
                           ((and (char= ch #\#) (char= next #\\)) (min n (+ i 3)))
                           ((token-end text i n))))
                (end (max end (1+ i)))

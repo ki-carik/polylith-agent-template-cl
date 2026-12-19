@@ -35,8 +35,8 @@ source_files() {
 
 if [ "$FIX_FORMAT" = 1 ]; then
   if ! command -v clfmt >/dev/null 2>&1; then
-    echo "warning: clfmt is not on PATH; nothing to format" >&2
-    exit 0
+    echo "error: clfmt is not on PATH, so nothing was formatted (see README, Step 0)" >&2
+    exit 1
   fi
   while IFS= read -r file; do
     clfmt -i "$file"
@@ -102,6 +102,7 @@ fi
 
 run_step "poly check" "$LOGS/poly-check.log" scripts/poly check
 run_step "check ws.poly" "$LOGS/check-ws.poly.log" scripts/check.sh ws.poly
+run_step "check ws.poly (ecl)" "$LOGS/check-ws.poly-ecl.log" scripts/check.sh ws.poly --lisp ecl
 run_step "poly test :all (sbcl)" "$LOGS/poly-test-sbcl.log" scripts/poly test :all
 run_step "poly test :all (ecl)" "$LOGS/poly-test-ecl.log" scripts/poly test :all --lisp ecl
 

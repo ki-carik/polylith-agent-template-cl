@@ -31,7 +31,10 @@
 
 (defun export-lambda-list (symbol)
   #+sbcl (sb-introspect:function-lambda-list symbol)
-  #-sbcl (let ((function (and (fboundp symbol) (symbol-function symbol))))
+  #+ecl (and (fboundp symbol)
+             (ignore-errors (values (ext:function-lambda-list symbol))))
+  #-(or sbcl ecl)
+         (let ((function (and (fboundp symbol) (symbol-function symbol))))
            (when function
              (multiple-value-bind (expression done name)
                  (function-lambda-expression function)

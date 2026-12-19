@@ -104,6 +104,7 @@ The first run compiles every library on both Lisps and takes a few minutes; late
 ok    versions
 ok    poly check
 ok    check ws.poly
+ok    check ws.poly (ecl)
 ok    poly test :all (sbcl)
 ok    poly test :all (ecl)
 ok    format
@@ -185,7 +186,7 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 |---|---|
 | `scripts/check.sh <system> [--lisp ecl]` | The Red -> Green loop for one system in a fresh Lisp: strict compile (every warning fails), its FiveAM suite, one line per failure, full log in `target/check/`. |
 | `scripts/poly check \| info \| map [brick] \| test [:all] [--lisp ecl]` | Brick boundaries and structure; the dependency graph; every component's public API; tests of what changed since the last `stable-*` tag. |
-| `scripts/gate.sh [--release \| --fix-format]` | The Clean-Room Pre-Commit Gate: versions, `poly check`, the tool's tests, `poly test :all` on SBCL and ECL, the clfmt format check, `node --check` on static JS, and with `--release` every project's binary. `--fix-format` reformats with clfmt. |
+| `scripts/gate.sh [--release \| --fix-format]` | The Clean-Room Pre-Commit Gate: versions, `poly check`, the tool's own tests on SBCL and ECL, `poly test :all` on SBCL and ECL, the clfmt format check, `node --check` on static JS, and with `--release` every project's binary. `--fix-format` reformats with clfmt (and fails if clfmt is missing). |
 | `scripts/expand.sh <system> '<form>' [--package p] [--all]` | Prints a macro call's expansion. |
 | `scripts/repl.sh start \| port \| stop \| restart` | A Swank server with every brick loaded, for your editor (SLIME, SLY, Lem). Agents don't need it. |
 | `scripts/lisp.sh <sbcl\|ecl> '<form>'` | Runs one form in a fresh Lisp with the workspace set up. |

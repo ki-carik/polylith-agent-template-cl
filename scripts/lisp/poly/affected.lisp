@@ -34,9 +34,13 @@
                        :test #'string=)
                       t))))))
 
+(defparameter *global-paths*
+  '("qlfile" "qlfile.lock" ".lisp-versions" "workspace.sexp"
+    "scripts/check.sh" "scripts/lisp.sh")
+  "Files whose change can alter how every system builds or tests.")
+
 (defun global-path-p (path)
-  (or (string= path "qlfile.lock")
-      (string= path "workspace.sexp")
+  (or (member path *global-paths* :test #'string=)
       (starts-with-p "scripts/lisp/" path)))
 
 (defun changed-unit-systems (workspace files)
