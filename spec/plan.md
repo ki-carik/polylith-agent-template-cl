@@ -1,6 +1,6 @@
 # {{PROJECT_NAME}} — Technical Specification (`spec/plan.md`)
 
-The single source of truth for what is built. Batches in `spec/batches.md` point at sections of this file; executors implement them and reviewers verify against them. Keep each contract precise enough to test: names, arities, return shapes, limits, error keys.
+The single source of truth for what is built. Batches in `spec/batches.md` point at sections of this file; executors implement them and reviewers verify against them. Keep each contract precise enough to test: names, lambda lists, return values, limits, conditions.
 
 ---
 

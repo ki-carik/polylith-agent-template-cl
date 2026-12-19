@@ -217,7 +217,7 @@ A project builds one deployable binary from a base and the components it ships. 
 List only the bricks the artifact needs (and the live implementation, never the fake, for external services). `scripts/gate.sh --release` (or `scripts/lisp.sh sbcl '(ws:build "{{top_ns}}.projects.hello-cli")'`) runs `asdf:make` on SBCL and writes `projects/<p>/bin/<binary>`. SBCL-only; ECL is for compiling and testing bricks. A brick missing from the project's `:depends-on` passes in development but fails in the built binary: build it and smoke-run it.
 
 ### Development project
-`development/{{top_ns}}.development.asd` depends on every brick and on `development/test`; its `src/dev.lisp` is loaded as package `{{top_ns}}.dev`. Add each new brick to `:depends-on`; for an external service depend on its fake system, never the live one. A brick left out is not loaded by `(dev:reload)` or the workspace tests.
+`development/{{top_ns}}.development.asd` depends on every brick, and its test system `{{top_ns}}.development/test` tests `src/dev.lisp` (package `{{top_ns}}.dev`). Add each new brick to `:depends-on`; for an external service depend on its fake implementation, never the live one (Section 7). A brick left out is still tested by `scripts/poly test`, but `(dev:reload)` and the Swank image (`scripts/repl.sh`) never load it, and `poly check` does not flag it.
 
 ### Libraries (Qlot)
 External libraries are pinned with Qlot: `qlfile` lists Quicklisp projects, `qlfile.lock` pins their exact versions, and `qlot install` fetches them into `.qlot/`. Add a library to `qlfile` (not to a brick), run `qlot install`, commit both files, and list the ASDF system name it provides in the brick's `.asd` `:depends-on`. The skeleton pins `fiveam` (tests) and `slime` (Swank for `scripts/repl.sh`). Scripts load `.qlot/setup.lisp` themselves; nothing from `~/quicklisp` or `~/common-lisp` is used.
@@ -266,15 +266,21 @@ Tests pass their own `:parts`, e.g. `(dev:start :port 1234 :parts (recording-par
 
 ---
 
-## 7. Fake vs Live Systems (external services)
+## 7. Fake vs Live Implementations (external services)
 
-Every external service (payments, email, a third-party API) sits behind a component interface, so batches build and test without credentials.
+Every external service (payments, email, a third-party API) sits behind a component interface, so batches build and test without credentials. ASDF has no profiles and a brick's `:depends-on` is fixed, so the swap happens through CLOS in three components:
 
-- **Fake system** — deterministic, no network; `development/{{top_ns}}.development.asd` depends on it. Give it a system name `<service>-fake` (e.g. `{{top_ns}}.payment-fake`) in the service component's `{{top_ns}}.payment-fake.asd` (file name matches system name).
-- **Live system** — the real provider (`{{top_ns}}.payment` in `{{top_ns}}.payment.asd`); only deployable projects (`projects/<p>/{{top_ns}}.projects.<p>.asd`) depend on it.
-- **One interface** — both systems load the same `src/ifc.lisp` (package `{{top_ns}}.payment.ifc`) with identical exports, lambda lists and docstrings, implemented over the same package `{{top_ns}}.payment.core` (the fake's file replaces the live core file for that system). Never load both implementations in one image.
-- **Callers** — bricks call only the `{{top_ns}}.payment.ifc` package (usually through `:local-nicknames`), never `.core`, so the base and domain code are identical against fake or live. Keep a test system and suite for each system; `poly check` does not compare the two interfaces for you.
-- A brick that needs the implementation lists the implementation system it runs with in its `.asd` `:depends-on`: the fake in development, the live one in a deployable project.
+```text
+components/payment/        {{top_ns}}.payment       protocol: generic functions, conditions, *provider*
+components/payment-fake/   {{top_ns}}.payment-fake  class fake-provider + methods; deterministic, no network
+components/payment-live/   {{top_ns}}.payment-live  class live-provider + methods; the real provider
+```
+
+- **Protocol** (`{{top_ns}}.payment`): `core.lisp` defines the generic functions (`(defgeneric charge (provider cents) ...)`), the conditions and `(defvar *provider* nil)`; `ifc.lisp` re-exports them. No implementation, no network, no libraries for the provider.
+- **Implementations** depend on the protocol system, define their provider class and its methods on the protocol's generic functions, and register themselves as the last form of `core.lisp`: `(setf payment:*provider* (make-instance 'fake-provider))`. Their `ifc.lisp` exports the class. Credentials are read from the environment when the live provider is used, never at load time, so the live system compiles and its tests run without keys.
+- **Callers** (components and bases) depend only on `{{top_ns}}.payment` and call `(payment:charge payment:*provider* cents)` through `{{top_ns}}.payment.ifc`, so their code is identical against fake or live. A caller's test system adds `"{{top_ns}}.payment-fake"` to its `:depends-on`.
+- **Wiring**: `development/{{top_ns}}.development.asd` depends on `{{top_ns}}.payment-fake`; each deployable project (`projects/<p>/{{top_ns}}.projects.<p>.asd`) depends on `{{top_ns}}.payment-live`. Never load both into one image: the one loaded last would win `*provider*`.
+- Every component keeps its own test system and suite; test the fake and the live provider against the same protocol cases (the live one with the network stubbed or skipped when its keys are absent).
 
 ---
 
@@ -294,7 +300,7 @@ Keep the public contract in the code, its docstrings and its tests:
 
 - **`::` leaks internals.** `(pkg::sym)` reaches a non-exported symbol. Other bricks may use only exported `ifc` symbols (`pkg:sym` or a `:local-nicknames` nickname); `poly check` flags uses of another brick's `.core` or other internal packages.
 - **Uppercase or mismatched system names.** Quicklisp and ASDF lowercase system names. Write `{{top_ns}}.hello` in lowercase everywhere (`.asd` file name, `:depends-on`, `scripts/check.sh`, `scripts/poly`), and make the `.asd` file name match its primary system name; `poly check` rejects system names outside the top package or in a differently named file.
-- **Forgetting the brick in `development/{{top_ns}}.development.asd`.** New components must be added to its `:depends-on` (the fake system for external services); otherwise `(dev:reload)` and workspace tests never load them. Likewise, a brick missing from a project's `.asd` works in development but fails in the built binary — build and run the binary.
+- **Forgetting the brick in `development/{{top_ns}}.development.asd`.** New components must be added to its `:depends-on` (the fake implementation for external services); otherwise `(dev:reload)` and the Swank image never load them, and nothing warns you. Likewise, a brick missing from a project's `.asd` works in development but fails in the built binary — build and run the binary.
 - **Extra forms in `ifc.lisp`.** `poly check` requires `src/ifc.lisp` to contain exactly one `(defpackage ...)`. Wrapper functions or helpers belong in `core.lisp`.
 - **Unlisted libraries.** Scripts use only `.qlot/setup.lisp`; a library used by a brick must be added to `qlfile`, installed with `qlot install`, and committed with `qlfile.lock`. Add its ASDF system name to the brick's `:depends-on`.
 - **SBCL-only code.** ECL does not report undefined functions at compile time; tests must pass on both `scripts/check.sh <system>` and `scripts/check.sh <system> --lisp ecl`. Guard implementation packages (`sb-*`, `ext:`) with `#+sbcl` / `#+ecl` or use a portable library.

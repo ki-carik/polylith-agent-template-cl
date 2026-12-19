@@ -62,7 +62,7 @@ scripts/gate.sh --release                 # should pass on the empty workspace
 |---|---|---|
 | Roswell | installs and switches SBCL, ECL and Qlot | [roswell installation](https://github.com/roswell/roswell#installation) |
 | SBCL and ECL at the versions in `.lisp-versions` | compile and test every brick on both | `ros install sbcl-bin/2.6.10`, `ros install ecl/26.5.5`, then `ros use sbcl-bin/2.6.10` (or OS packages at those versions) |
-| Qlot | installs the libraries pinned in `qlfile` / `qlfile.lock` | `ros install qlot` |
+| Qlot | installs the libraries pinned in `qlfile` / `qlfile.lock` | `ros install qlot`, then add `~/.roswell/bin` to PATH |
 | `clfmt` (optional) | format check in the gate | build the binary from [fosskers/clfmt](https://github.com/fosskers/clfmt) and put it on PATH |
 | `sblint` (optional) | lint step in the gate | install it and put it on PATH |
 | Node 22+ (only with a web base) | `node --check` on static JS files | [nodejs.org](https://nodejs.org) or your version manager |

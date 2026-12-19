@@ -46,7 +46,7 @@ Facts the docs must state (and nothing that contradicts them):
 
 ## Review notes
 
-- Verified:
-- Defects fixed:
-- Gate:
-- Open for the product owner:
+- Verified: followed the guide cold in a scratch copy after `scripts/init.sh demo-app acme`: new component `acme.greeter` (asd, thin ifc, stub core) gave `FAIL GREET-ALL-GREETS-EACH: ... evaluated to NIL` on SBCL and ECL, then `ok` after the real core; `poly check`/`map`/`info`/`test :all` behave as documented and a `acme.hello.core::greet` use is flagged (`boundary: uses acme.hello.core::greet`). `expand.sh` and `repl.sh start|port|stop` work as documented. Quoted hello/hello-cli/project `.asd` and Lisp files match the repo verbatim; dev.lisp API, script usages and every Contract fact match. Step 5 grep and vendor-name grep print nothing. The `scripts/run-batches.sh` hunk in the pack is the separate `fix(run-batches)` commit, not the executor's.
+- Defects fixed: (1) guide Section 7 (fake vs live) could not be followed: a caller's single `.asd` cannot depend on the fake in development and the live system in a project, and the fake/live pair shared one package. Rewrote it as a CLOS protocol component plus fake and live components that register `*provider*`, callers depending only on the protocol; verified in the scratch copy (protocol, fake, live, a caller and development pass `check.sh` on SBCL and ECL, `poly check` ok, the caller with the live system loaded returns `"live-3"`). (2) Guide Sections 4 and 9 said a brick left out of `development/*.asd` is not run by the workspace tests; `poly test` runs it anyway (checked). Now: `(dev:reload)`/Swank never load it and nothing warns. (3) `spec/plan.md` still asked for "arities" and "error keys": now lambda lists and conditions. (4) README: `ros install qlot` needs `~/.roswell/bin` on PATH.
+- Gate: `scripts/gate.sh --release` passed from a clean env (versions, poly check, check ws.poly, poly test :all SBCL+ECL, build hello-cli); sblint/clfmt skipped (not on PATH), js skipped (no static JS).
+- Open for the product owner: the fake/live pattern in guide Section 7 is a design choice (load-time registration of `*provider*`); `prd-to-plan` should plan integrations as three components accordingly. clfmt and sblint have not checked this machine's runs (CI runs clfmt).

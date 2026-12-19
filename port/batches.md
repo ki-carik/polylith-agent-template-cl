@@ -9,4 +9,4 @@ Batches 3-5 of the Common Lisp port, run with
 |---|---|---|---|---|---|
 | 3 | [poly workspace tool](batches/03-poly.md) | mid-tier model | higher-tier model | [x] | [x] |
 | 4 | [Full gate & CI](batches/04-gate-ci.md) | mid-tier model | higher-tier model | [x] | [x] |
-| 5 | [Rules & docs for Common Lisp](batches/05-docs.md) | lower-tier model | higher-tier model | [x] | [ ] |
+| 5 | [Rules & docs for Common Lisp](batches/05-docs.md) | lower-tier model | higher-tier model | [x] | [x] |
