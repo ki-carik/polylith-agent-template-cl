@@ -9,36 +9,66 @@ on:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # poly reads git history and stable-* tags
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - uses: DeLaGuardo/setup-clojure@13.8.0
-        with:
-          cli: latest
-          clj-kondo: latest
+          fetch-depth: 0 # poly test reads git history and stable-* tags
 
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
-      - name: Cache Maven, gitlibs and npm
+      - name: Read .lisp-versions
+        id: versions
+        run: |
+          {
+            echo "sbcl=$(awk '$1 == "sbcl" { print $2 }' .lisp-versions)"
+            echo "ecl=$(awk '$1 == "ecl" { print $2 }' .lisp-versions)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Cache Roswell, Qlot, libraries and clfmt
         uses: actions/cache@v6
         with:
           path: |
-            ~/.m2/repository
-            ~/.gitlibs
-            ~/.npm
-            .clj-kondo/.cache
-          key: deps-${{ runner.os }}-${{ hashFiles('deps.edn', '**/deps.edn', 'package-lock.json') }}
-          restore-keys: deps-${{ runner.os }}-
+            ~/.roswell
+            .qlot/
+            ~/.cache/common-lisp
+            ~/clfmt
+          key: lisp-${{ runner.os }}-${{ hashFiles('.lisp-versions', 'qlfile.lock') }}
+
+      - name: Install Roswell
+        run: curl -fsSL https://raw.githubusercontent.com/roswell/roswell/master/scripts/install-for-ci.sh | sh
+
+      - name: Install SBCL, ECL and Qlot
+        env:
+          SBCL_VERSION: ${{ steps.versions.outputs.sbcl }}
+          ECL_VERSION: ${{ steps.versions.outputs.ecl }}
+        run: |
+          ros install "sbcl-bin/$SBCL_VERSION"
+          ros install "ecl/$ECL_VERSION"
+          ros install qlot
+          for bin in "$HOME"/.roswell/impls/*/sbcl-bin/"$SBCL_VERSION"/bin \
+                     "$HOME"/.roswell/impls/*/ecl/"$ECL_VERSION"/bin \
+                     "$HOME/.roswell/bin"; do
+            [ -d "$bin" ] || continue
+            echo "$bin" >> "$GITHUB_PATH"
+            export PATH="$bin:$PATH"
+          done
+          sbcl --version
+          ecl --version
+
+      - name: Build clfmt
+        run: |
+          if [ ! -x "$HOME/clfmt/clfmt" ]; then
+            rm -rf "$HOME/clfmt"
+            git clone --depth 1 https://github.com/fosskers/clfmt.git "$HOME/clfmt"
+            (cd "$HOME/clfmt" && ecl --load build.lisp)
+          fi
+          echo "$HOME/clfmt" >> "$GITHUB_PATH"
+
+      - name: Install Qlot libraries
+        run: qlot install
 
       - name: Gate
         run: scripts/gate.sh --release

@@ -1,24 +1,47 @@
 #!/usr/bin/env bash
 # The Clean-Room Pre-Commit Gate: the one command every batch, reviewer, human
-# and CI runs before a commit. Only cold Lisp processes (no REPL state); stops
-# at the first failure and shows the end of its log.
+# and CI runs before a commit. Cold processes only; stops at the first failure.
 #
-#   scripts/gate.sh             # every system: load + FiveAM suite, on SBCL
-#   scripts/gate.sh --release   # also build each project's binary (SBCL)
+#   scripts/gate.sh               # versions, poly check/test on SBCL + ECL, lint/format/js
+#   scripts/gate.sh --release     # also build each project's binary (SBCL)
+#   scripts/gate.sh --fix-format  # run clfmt -i on source files, then exit
 #
 # Logs: target/gate/<step>.log; one line per step in target/gate/summary.txt.
-# (Port in progress: poly check, ECL, lint and format join this gate later.)
+# (sblint and format are skipped, with a warning, when their tools are absent.)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 RELEASE=0
+FIX_FORMAT=0
 for arg in "$@"; do
   case "$arg" in
     --release) RELEASE=1 ;;
+    --fix-format) FIX_FORMAT=1 ;;
     -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
+
+# Every .lisp and .asd source file the formatter owns (test fixtures are data).
+source_files() {
+  local dir
+  for dir in components bases development projects scripts/lisp; do
+    if [ -d "$dir" ]; then
+      find "$dir" -type f \( -name '*.lisp' -o -name '*.asd' \) -not -path '*/fixtures/*'
+    fi
+  done | sort
+}
+
+if [ "$FIX_FORMAT" = 1 ]; then
+  if ! command -v clfmt >/dev/null 2>&1; then
+    echo "warning: clfmt is not on PATH; nothing to format" >&2
+    exit 0
+  fi
+  while IFS= read -r file; do
+    clfmt -i "$file"
+  done < <(source_files)
+  exit 0
+fi
 
 LOGS=target/gate
 rm -rf "$LOGS"; mkdir -p "$LOGS"
@@ -42,13 +65,92 @@ run_step() { # <label> <log> <command...>
   fi
 }
 
-run_step "poly check" "$LOGS/poly-check.log" scripts/poly check
-run_step "check ws.poly (sbcl)" "$LOGS/check-ws.poly-sbcl.log" scripts/check.sh ws.poly
+pinned_version() { awk -v name="$1" '$1 == name { print $2; exit }' .lisp-versions; }
+installed_version() { "$1" --version 2>/dev/null | head -n 1 | awk '{print $2}'; }
+version_ok() { [ "$1" = "$2" ] || [[ "$2" == "$1".* ]]; }
 
-while IFS= read -r asd; do
-  sys="$(system_of "$asd")"
-  run_step "check $sys (sbcl)" "$LOGS/check-$sys-sbcl.log" scripts/check.sh "$sys"
-done < <(asd_files components bases development projects)
+if ! command -v sbcl >/dev/null 2>&1; then
+  say "FAIL  versions  (sbcl is not on PATH)"
+  exit 1
+fi
+if ! command -v ecl >/dev/null 2>&1; then
+  say "FAIL  versions  (ecl is not on PATH: ECL is required)"
+  exit 1
+fi
+version_warnings=()
+for impl in sbcl ecl; do
+  want="$(pinned_version "$impl")"
+  got="$(installed_version "$impl")"
+  if ! version_ok "$want" "$got"; then
+    version_warnings+=("$impl expected ${want:-?}, got ${got:-?}")
+  fi
+done
+if [ ${#version_warnings[@]} -eq 0 ]; then
+  say "ok    versions"
+else
+  version_msg=""
+  for warning in "${version_warnings[@]}"; do
+    version_msg="${version_msg:+$version_msg; }$warning"
+  done
+  say "warn  versions  ($version_msg)"
+fi
+
+run_step "poly check" "$LOGS/poly-check.log" scripts/poly check
+run_step "check ws.poly" "$LOGS/check-ws.poly.log" scripts/check.sh ws.poly
+run_step "poly test :all (sbcl)" "$LOGS/poly-test-sbcl.log" scripts/poly test :all
+run_step "poly test :all (ecl)" "$LOGS/poly-test-ecl.log" scripts/poly test :all --lisp ecl
+
+if command -v sblint >/dev/null 2>&1; then
+  run_step "sblint" "$LOGS/sblint.log" sblint components bases development
+else
+  say "skip  sblint  (not on PATH)"
+fi
+
+if command -v clfmt >/dev/null 2>&1; then
+  format_log="$LOGS/format.log"
+  format_out="$LOGS/format.out"
+  : > "$format_log"
+  format_bad=0
+  while IFS= read -r file; do
+    if ! clfmt < "$file" > "$format_out" 2>>"$format_log"; then
+      printf 'clfmt failed on %s\n' "$file" >> "$format_log"
+      format_bad=1
+      break
+    fi
+    if ! cmp -s "$format_out" "$file"; then
+      {
+        printf 'format differs: %s\n' "$file"
+        diff -u --label "$file" --label "$file (clfmt)" "$file" "$format_out" | head -n 20 || true
+      } >> "$format_log"
+      format_bad=1
+      break
+    fi
+  done < <(source_files)
+  rm -f "$format_out"
+  if [ "$format_bad" = 0 ]; then
+    say "ok    format"
+  else
+    say "FAIL  format  (log: $format_log)"
+    head -n 21 "$format_log" | tee -a "$SUMMARY"
+    exit 1
+  fi
+else
+  say "skip  format  (warning: clfmt not on PATH, formatting not checked)"
+fi
+
+node_check() {
+  local file
+  for file in "$@"; do
+    echo "check $file"
+    node --check "$file" || return 1
+  done
+}
+mapfile -t js_files < <(find bases -type f -name '*.js' -path '*/static/*' 2>/dev/null | sort)
+if [ ${#js_files[@]} -eq 0 ]; then
+  say "skip  js  (no bases/*/static/**/*.js files)"
+else
+  run_step "js" "$LOGS/js.log" node_check "${js_files[@]}"
+fi
 
 if [ "$RELEASE" = 1 ]; then
   while IFS= read -r asd; do

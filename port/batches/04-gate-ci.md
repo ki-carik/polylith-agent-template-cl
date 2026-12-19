@@ -39,11 +39,15 @@ The workflow cannot run locally: check it with `actionlint` if installed, else s
 
 ## Handoff
 
-- Done:
-- Files:
-- Red evidence: (the failing summary line of each proof in step 2)
-- Gate:
-- Gotchas:
+- Done: rewrote `scripts/gate.sh` (versions check with warn-only mismatch and required ECL, poly check, ws.poly tests, poly test SBCL+ECL, optional sblint/format/js, release builds, `--fix-format`); rewrote `.github/workflows/ci.yml` (Roswell, pinned SBCL/ECL from `.lisp-versions`, Qlot, ECL-built clfmt, cache keyed on `.lisp-versions` and `qlfile.lock`, `qlot install`, gate `--release`).
+- Files: `scripts/gate.sh`, `.github/workflows/ci.yml`.
+- Red evidence:
+  - style-warning in `components/hello/src/core.lisp`: `FAIL  poly test :all (sbcl)  (log: target/gate/poly-test-sbcl.log)` (`FAIL compile {{top_ns}}.hello: 1 problem`).
+  - `{{top_ns}}.hello.core::greet` in `bases/hello-cli/src/core.lisp`: `FAIL  poly check  (log: target/gate/poly-check.log)` (`bases/hello-cli/src/core.lisp:23: boundary: uses {{top_ns}}.hello.core::greet`).
+  - trailing whitespace in `components/hello/src/ifc.lisp`: `FAIL  format  (log: target/gate/format.log)` (`format differs: components/hello/src/ifc.lisp`); real `clfmt` is not installed here, proved with a temporary stub `clfmt`.
+  - `sbcl 9.9.9` in `.lisp-versions`: `warn  versions  (sbcl expected 9.9.9, got 2.6.10.void.1)`, gate continued and passed.
+- Gate: `scripts/gate.sh --release` passed cold (ok on versions/poly/ws.poly/SBCL/ECL/build; skip on sblint, format, js); `scripts/gate.sh --fix-format` exited 0; `actionlint` not installed (YAML checked with PyYAML).
+- Gotchas: `clfmt` and `sblint` absent locally (`--fix-format` warns and exits 0 without clfmt); SBCL here reports `2.6.10.void.1`, accepted as matching pinned `2.6.10`; format excludes `*/fixtures/*` like `asd_files`; clfmt builds in `~/clfmt` and is cached in CI.
 
 ## Review
 
