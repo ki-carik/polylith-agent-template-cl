@@ -31,6 +31,11 @@
    (:directory ,(merge-pathnames "scripts/lisp/" *root*))
    :ignore-inherited-configuration))
 
+;; ECL: keep the UIOP that came with its ASDF. Otherwise a "uiop" in .qlot/ (qlot
+;; installs one when any .asd depends on "uiop") is compiled by ECL's ASDF 3.1.8,
+;; which warns that the release lacks contrib/debug.lisp: a strict-compile failure.
+#+ecl (asdf:register-immutable-system "uiop")
+
 ;; qlot's project-system-searcher walks the whole repository, fixtures included.
 ;; The source registry above is the only place systems may be found.
 (let* ((sym (find-symbol "*SYSTEM-DEFINITION-SEARCH-FUNCTIONS*" "ASDF"))
