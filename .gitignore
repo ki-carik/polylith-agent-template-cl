@@ -14,3 +14,6 @@ data/
 
 # Local agent mapping (tool and model names stay out of the repo)
 scripts/agents.conf
+
+# Local agent tool state
+.commandcode/
