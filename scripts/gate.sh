@@ -65,8 +65,12 @@ run_step() { # <label> <log> <command...>
   fi
 }
 
-pinned_version() { awk -v name="$1" '$1 == name { print $2; exit }' .lisp-versions; }
-installed_version() { "$1" --version 2>/dev/null | head -n 1 | awk '{print $2}'; }
+# Both print nothing (a warn line, never an abort) when the version is unknown.
+pinned_version() {
+  [ -f .lisp-versions ] || return 0
+  awk -v name="$1" '$1 == name { print $2; exit }' .lisp-versions
+}
+installed_version() { { "$1" --version 2>/dev/null || true; } | head -n 1 | awk '{print $2}'; }
 version_ok() { [ "$1" = "$2" ] || [[ "$2" == "$1".* ]]; }
 
 if ! command -v sbcl >/dev/null 2>&1; then

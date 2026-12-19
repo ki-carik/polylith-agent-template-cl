@@ -57,7 +57,10 @@ The workflow cannot run locally: check it with `actionlint` if installed, else s
 
 ## Review notes
 
-- Verified:
+- Verified: cold `--release` gate, every summary line read; `#+ecl (error "x")` in `components/hello/test/ifc-test.lisp` gives `FAIL  poly test :all (ecl)` (`FAIL compile {{top_ns}}.hello: 1 problem`) with SBCL `ok`. Built the real clfmt (pinned rev, `ecl --load build.lisp`): the tree is clean (`ok    format`); trailing spaces + 3 blank lines in `hello/src/core.lisp` give `FAIL  format` with a 20-line `diff -u`; `--fix-format` then leaves only whitespace changes and the check passes again. Workflow: versions read once from `.lisp-versions`, `fetch-depth: 0`, no secrets, no push/deploy; every `run:` block passes shellcheck; the clfmt build step ran locally with a temp `HOME`, both the fresh and cached paths.
 - Defects fixed:
-- Gate:
-- Open for the product owner:
+  - CI clfmt: ECL writes the program without the execute bit, so the `-x` cache check never held (rebuild every run) and bash's `command -v` still found the file. Red: `FAIL  format` with `clfmt: Permission denied` on every run. Now `chmod +x`, a smoke run that fails the step, the clone is pinned to a commit (`CLFMT_REV`), and that rev is in the cache key.
+  - CI Lisp PATH: Roswell installs to `impls/<arch>/<os>/<impl>/<version>`, but the glob had one `*` level, so it skipped silently and `sbcl --version` would fail. Red: a fake layout showed the glob `missed`. Now `find` locates each bin dir and the step fails if one is missing; installs are skipped on a cache hit; `ros use sbcl-bin/<v>` runs before `ros install qlot` so qlot does not run on the ECL installed last; empty pins fail the versions step; `permissions: contents: read`.
+  - gate.sh: a missing `.lisp-versions` (or a failing `--version`) aborted the gate silently under `set -e`. Red: `awk: fatal: cannot open file` with rc=2 and no summary line. Now it is a `warn  versions  (sbcl expected ?, ...)` line, as the Contract says.
+- Gate: `scripts/gate.sh --release` passed cold, with the real clfmt on PATH (`ok    format`); sblint and js skipped (not installed / no files).
+- Open for the product owner: the workflow has still not run on GitHub (`actionlint` is not installed here), so check the first CI run. sblint is not installed in CI, so lint runs only where it is installed. To bump clfmt, change `CLFMT_REV`. `--fix-format` without clfmt warns and exits 0.

@@ -6,6 +6,12 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+env:
+  CLFMT_REV: 514b7402b8a9ec7201cf14b89f30fac36810ae04 # clfmt is pinned: bump on purpose
+
 jobs:
   gate:
     runs-on: ubuntu-latest
@@ -22,10 +28,13 @@ jobs:
       - name: Read .lisp-versions
         id: versions
         run: |
-          {
-            echo "sbcl=$(awk '$1 == "sbcl" { print $2 }' .lisp-versions)"
-            echo "ecl=$(awk '$1 == "ecl" { print $2 }' .lisp-versions)"
-          } >> "$GITHUB_OUTPUT"
+          sbcl=$(awk '$1 == "sbcl" { print $2 }' .lisp-versions)
+          ecl=$(awk '$1 == "ecl" { print $2 }' .lisp-versions)
+          if [ -z "$sbcl" ] || [ -z "$ecl" ]; then
+            echo "::error::.lisp-versions must pin both sbcl and ecl"
+            exit 1
+          fi
+          { echo "sbcl=$sbcl"; echo "ecl=$ecl"; } >> "$GITHUB_OUTPUT"
 
       - name: Cache Roswell, Qlot, libraries and clfmt
         uses: actions/cache@v6
@@ -35,7 +44,7 @@ jobs:
             .qlot/
             ~/.cache/common-lisp
             ~/clfmt
-          key: lisp-${{ runner.os }}-${{ hashFiles('.lisp-versions', 'qlfile.lock') }}
+          key: lisp-${{ runner.os }}-${{ env.CLFMT_REV }}-${{ hashFiles('.lisp-versions', 'qlfile.lock') }}
 
       - name: Install Roswell
         run: curl -fsSL https://raw.githubusercontent.com/roswell/roswell/master/scripts/install-for-ci.sh | sh
@@ -45,26 +54,38 @@ jobs:
           SBCL_VERSION: ${{ steps.versions.outputs.sbcl }}
           ECL_VERSION: ${{ steps.versions.outputs.ecl }}
         run: |
-          ros install "sbcl-bin/$SBCL_VERSION"
-          ros install "ecl/$ECL_VERSION"
-          ros install qlot
-          for bin in "$HOME"/.roswell/impls/*/sbcl-bin/"$SBCL_VERSION"/bin \
-                     "$HOME"/.roswell/impls/*/ecl/"$ECL_VERSION"/bin \
+          # Roswell keeps each Lisp in ~/.roswell/impls/<arch>/<os>/<impl>/<version>.
+          impl_bin() { find "$HOME/.roswell/impls" -type d -path "*/$1/$2/bin" -print -quit 2>/dev/null; }
+          [ -n "$(impl_bin sbcl-bin "$SBCL_VERSION")" ] || ros install "sbcl-bin/$SBCL_VERSION"
+          [ -n "$(impl_bin ecl "$ECL_VERSION")" ] || ros install "ecl/$ECL_VERSION"
+          ros use "sbcl-bin/$SBCL_VERSION" # qlot runs on SBCL, not on the ECL installed last
+          [ -x "$HOME/.roswell/bin/qlot" ] || ros install qlot
+          for bin in "$(impl_bin sbcl-bin "$SBCL_VERSION")" \
+                     "$(impl_bin ecl "$ECL_VERSION")" \
                      "$HOME/.roswell/bin"; do
-            [ -d "$bin" ] || continue
+            if [ ! -d "$bin" ]; then
+              echo "::error::Lisp bin directory not found after ros install"
+              exit 1
+            fi
             echo "$bin" >> "$GITHUB_PATH"
             export PATH="$bin:$PATH"
           done
           sbcl --version
           ecl --version
+          command -v qlot
 
       - name: Build clfmt
         run: |
           if [ ! -x "$HOME/clfmt/clfmt" ]; then
             rm -rf "$HOME/clfmt"
-            git clone --depth 1 https://github.com/fosskers/clfmt.git "$HOME/clfmt"
-            (cd "$HOME/clfmt" && ecl --load build.lisp)
+            git init -q "$HOME/clfmt"
+            cd "$HOME/clfmt"
+            git fetch -q --depth 1 https://github.com/fosskers/clfmt.git "$CLFMT_REV"
+            git checkout -q FETCH_HEAD
+            ecl --load build.lisp
+            chmod +x clfmt # ECL writes the program without the execute bit
           fi
+          echo '(a   b)' | "$HOME/clfmt/clfmt" # fail here, not as a skipped format step
           echo "$HOME/clfmt" >> "$GITHUB_PATH"
 
       - name: Install Qlot libraries
