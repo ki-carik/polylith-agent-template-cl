@@ -28,7 +28,19 @@
            for path = (merge-pathnames dir *root*)
            when (uiop:directory-exists-p path)
              collect `(:tree ,path))
+   (:directory ,(merge-pathnames "scripts/lisp/" *root*))
    :ignore-inherited-configuration))
+
+;; qlot's project-system-searcher walks the whole repository, fixtures included.
+;; The source registry above is the only place systems may be found.
+(let* ((sym (find-symbol "*SYSTEM-DEFINITION-SEARCH-FUNCTIONS*" "ASDF"))
+       (value (and sym (boundp sym) (symbol-value sym))))
+  (when (listp value)
+    (setf (symbol-value sym)
+          (remove-if (lambda (fn)
+                       (let ((name (and (symbolp fn) (symbol-name fn))))
+                         (and name (search "PROJECT-SYSTEM-SEARCHER" name))))
+                     value))))
 
 ;; Redefining a package differently from its defpackage is an error, not a warning.
 #+sbcl (setf sb-ext:*on-package-variance* '(:error t))

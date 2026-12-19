@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Workspace tool (Common Lisp, SBCL):
+#   scripts/poly check
+#   scripts/poly info
+#   scripts/poly map [brick]
+#   scripts/poly test [:all] [--lisp ecl]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ $# -eq 0 ]; then
+  sed -n '2,5p' "$0" >&2
+  exit 2
+fi
+
+export POLY_ARG_COUNT="$#"
+i=1
+for arg in "$@"; do
+  export "POLY_ARG_$i=$arg"
+  i=$((i + 1))
+done
+
+exec scripts/lisp.sh sbcl '(let ((sink (make-broadcast-stream)))
+  (let ((*standard-output* sink) (*error-output* sink)
+        (*compile-verbose* nil) (*compile-print* nil))
+    (asdf:load-system "ws.poly")))
+(funcall (uiop:find-symbol* "MAIN" "WS.POLY.CLI"))'

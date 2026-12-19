@@ -42,6 +42,9 @@ run_step() { # <label> <log> <command...>
   fi
 }
 
+run_step "poly check" "$LOGS/poly-check.log" scripts/poly check
+run_step "check ws.poly (sbcl)" "$LOGS/check-ws.poly-sbcl.log" scripts/check.sh ws.poly
+
 while IFS= read -r asd; do
   sys="$(system_of "$asd")"
   run_step "check $sys (sbcl)" "$LOGS/check-$sys-sbcl.log" scripts/check.sh "$sys"

@@ -1,0 +1,132 @@
+(defpackage #:ws.poly.test
+  (:use #:cl #:fiveam))
+
+(in-package #:ws.poly.test)
+
+(def-suite :ws.poly :description "Tests of the ws.poly workspace tool.")
+(in-suite :ws.poly)
+
+(defun fixture (name)
+  (asdf:system-relative-pathname "ws.poly" (format nil "poly-test/fixtures/~a/" name)))
+
+(defun first-or-empty (list)
+  (or (first list) ""))
+
+(defun violation-for (root rule)
+  (find-if (lambda (v) (search (format nil ": ~a: " rule) v))
+           (ws.poly:check-workspace root)))
+
+(test clean-workspace-has-no-violations
+  (is (null (ws.poly:check-workspace (fixture "clean")))))
+
+(test core-leak-is-a-boundary-violation
+  (is (find-if (lambda (v) (search ": boundary: " v)) (ws.poly:check-workspace (fixture "leak")))))
+
+(test component-on-base-is-reported
+  (is (find-if (lambda (v) (search ": base-dependency: " v)) (ws.poly:check-workspace (fixture "base-dep")))))
+
+(test dependency-cycle-is-reported
+  (let* ((vs (ws.poly:check-workspace (fixture "cycle")))
+         (v (first-or-empty vs)))
+    (is (= 1 (length vs)))
+    (is (search ": cycle: " v))
+    (is (search "fx.hello -> fx.other -> fx.hello" v))))
+
+(test missing-ifc-is-reported
+  (let* ((vs (ws.poly:check-workspace (fixture "ifc-shape")))
+         (v (first-or-empty vs)))
+    (is (= 1 (length vs)))
+    (is (search "components/hello/src/ifc.lisp:1: ifc-shape: " v))))
+
+(test ifc-with-extra-form-is-reported
+  (let* ((vs (ws.poly:check-workspace (fixture "ifc-shape-extra")))
+         (v (first-or-empty vs)))
+    (is (= 1 (length vs)))
+    (is (search "components/hello/src/ifc.lisp:1: ifc-shape: " v))))
+
+(test system-name-outside-top-package-is-reported
+  (let* ((vs (ws.poly:check-workspace (fixture "system-name")))
+         (v (first-or-empty vs)))
+    (is (= 1 (length vs)))
+    (is (search "components/hello/other.hello.asd:1: system-name: " v))))
+
+(test system-name-file-mismatch-is-reported
+  (let* ((vs (ws.poly:check-workspace (fixture "system-name-file")))
+         (v (first-or-empty vs)))
+    (is (= 1 (length vs)))
+    (is (search "components/hello/wrong.asd:1: system-name: " v))))
+
+(test comments-and-strings-mentioning-core-are-ignored
+  (let* ((vs (ws.poly:check-workspace (fixture "comments")))
+         (v (first-or-empty vs)))
+    (is (= 1 (length vs)))
+    (is (search "bases/hello-cli/src/core.lisp:11: boundary: " v))
+    (is (not (search "fx.a.core" v)))))
+
+(test violations-carry-relative-file-and-line
+  (let ((v (violation-for (fixture "leak") "boundary")))
+    (is (search "bases/hello-cli/src/core.lisp:8: boundary: " (or v "")))))
+
+(test dotted-top-package-is-handled
+  (let* ((vs (ws.poly:check-workspace (fixture "dotted")))
+         (v (first-or-empty vs)))
+    (is (= 1 (length vs)))
+    (is (search "bases/hello-cli/src/core.lisp:8: boundary: " v))
+    (is (search "com.fx.hello.core::greet" v))))
+
+(defparameter *repo-counter* 0)
+
+(defun copy-dir-tree (from to)
+  (ensure-directories-exist to)
+  (dolist (file (uiop:directory-files from))
+    (uiop:copy-file file (merge-pathnames (file-namestring file) to)))
+  (dolist (dir (uiop:subdirectories from))
+    (let ((name (car (last (pathname-directory dir)))))
+      (copy-dir-tree dir (merge-pathnames (concatenate 'string name "/") to)))))
+
+(defun run-git (root &rest args)
+  (multiple-value-bind (out err code)
+      (uiop:run-program (append (list "git" "-C" (namestring root)) args)
+                        :output :string :error-output :output :ignore-error-status t)
+    (declare (ignore err))
+    (values out code)))
+
+(defun make-temp-repo (fixture-name)
+  (incf *repo-counter*)
+  (let* ((base (merge-pathnames "target/poly-test/" (uiop:getcwd)))
+         (root (merge-pathnames (format nil "~a-~d-~d/" fixture-name *repo-counter* (get-universal-time)) base)))
+    (copy-dir-tree (fixture fixture-name) root)
+    (run-git root "init" "-q")
+    (run-git root "add" ".")
+    (run-git root "-c" "user.name=Test" "-c" "user.email=test@example.com" "commit" "-qm" "initial")
+    root))
+
+(defun append-line (path line)
+  (with-open-file (out path :direction :output :if-exists :append :if-does-not-exist :create)
+    (write-line line out)))
+
+(test affected-systems-follows-component-and-base-changes
+  (let* ((root (make-temp-repo "comments"))
+         (all '("fx.a" "fx.development" "fx.hello" "fx.hello-cli" "fx.projects.hello-cli")))
+    (unwind-protect
+         (progn
+           (is (equal all (ws.poly:affected-systems root nil)))
+           (run-git root "tag" "stable-x")
+           (append-line (merge-pathnames "components/hello/src/core.lisp" root) ";; changed")
+           (is (equal '("fx.development" "fx.hello" "fx.hello-cli" "fx.projects.hello-cli")
+                      (ws.poly:affected-systems root nil)))
+           (run-git root "checkout" "--" "components/hello/src/core.lisp")
+           (append-line (merge-pathnames "bases/hello-cli/src/core.lisp" root) ";; changed")
+           (is (equal '("fx.development" "fx.hello-cli" "fx.projects.hello-cli")
+                      (ws.poly:affected-systems root nil)))
+           (run-git root "checkout" "--" "bases/hello-cli/src/core.lisp")
+           (append-line (merge-pathnames "workspace.sexp" root) ";; changed")
+           (is (equal all (ws.poly:affected-systems root nil)))
+           (run-git root "checkout" "--" "workspace.sexp")
+           (with-open-file (out (merge-pathnames "components/a/src/extra.lisp" root)
+                                :direction :output :if-exists :supersede :if-does-not-exist :create)
+             (write-line ";; new" out))
+           (is (equal '("fx.a") (ws.poly:affected-systems root nil)))
+           (is (equal all (ws.poly:affected-systems root t))))
+      (ignore-errors
+        (uiop:delete-directory-tree root :validate t :if-does-not-exist :ignore)))))

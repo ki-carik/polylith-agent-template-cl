@@ -56,11 +56,12 @@ Failing tests to start from (suite `:ws.poly`; fixtures under `scripts/lisp/poly
 
 ## Handoff
 
-- Done:
-- Files:
-- Red evidence:
-- Gate:
-- Gotchas:
+- Done: Added `scripts/poly` (check/info/map/test), `ws.poly` systems, all five rules, affected-systems git logic, fixtures, and gate steps; registered `scripts/lisp/` with `:directory` and removed qlot's recursive project system searcher so fixture `.asd` files stay hidden from ASDF; `scripts/poly check` is ok and `info`/`map` were verified on the hello example.
+- Files: `scripts/poly`, `scripts/lisp/ws.poly.asd`, `scripts/lisp/poly/*.lisp`, `scripts/lisp/poly-test/test.lisp`, `scripts/lisp/poly-test/fixtures/*`, `scripts/lisp/workspace.lisp`, `scripts/gate.sh`, `port/batches.md`.
+- Red evidence: stub run `27 checks, 25 failed` (clean passes on NIL stub): `FAIL CORE-LEAK-IS-A-BOUNDARY-VIOLATION: ... evaluated to NIL`; `FAIL COMPONENT-ON-BASE-IS-REPORTED: ... NIL`; `FAIL DEPENDENCY-CYCLE-IS-REPORTED: (LENGTH VS) evaluated to 0`; `FAIL MISSING-IFC-IS-REPORTED: V evaluated to ""`; `FAIL IFC-WITH-EXTRA-FORM-IS-REPORTED: V evaluated to ""`; `FAIL SYSTEM-NAME-OUTSIDE-TOP-PACKAGE-IS-REPORTED: V evaluated to ""`; `FAIL SYSTEM-NAME-FILE-MISMATCH-IS-REPORTED: V evaluated to ""`; `FAIL COMMENTS-AND-STRINGS-MENTIONING-CORE-ARE-IGNORED: (LENGTH VS) evaluated to 0`; `FAIL VIOLATIONS-CARRY-RELATIVE-FILE-AND-LINE: (OR V "") evaluated to ""`; `FAIL DOTTED-TOP-PACKAGE-IS-HANDLED: (LENGTH VS) evaluated to 0`; `FAIL AFFECTED-SYSTEMS-FOLLOWS-COMPONENT-AND-BASE-CHANGES: ... evaluated to NIL`.
+- Mutation checks: dropping `x != ifc` -> `FAIL CLEAN-WORKSPACE-HAS-NO-VIOLATIONS ... uses #:fx.hello.ifc`; skipping `strip-lisp` -> `FAIL COMMENTS-AND-STRINGS-MENTIONING-CORE-ARE-IGNORED: (LENGTH VS) evaluated to 6`.
+- Gate: `scripts/gate.sh --release` passed (poly check, check ws.poly, 4 systems, release build); `scripts/check.sh ws.poly --lisp ecl` passed.
+- Gotchas: qlot's `project-system-searcher` walks the repo recursively and finds fixture `.asd` files, so `workspace.lisp` removes it; `map-ifc` explicitly registers fixture component `.asd` files before quiet-loading.
 
 ## Review
 
