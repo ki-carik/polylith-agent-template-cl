@@ -1,11 +1,12 @@
 ;;;; Bootstrap for every Lisp process scripts/ starts (scripts/lisp.sh).
 ;;;; Loaded right after .qlot/setup.lisp: registers this workspace's bricks with
 ;;;; ASDF, ignoring ~/common-lisp and other global source registries, and defines
-;;;; the WS helpers the scripts call.
+;;;; the WS helpers the scripts call. Output is kept short on purpose: agents read
+;;;; it, and every line costs tokens. Full details go to target/<tool>/<system>.log.
 
 (defpackage #:ws
   (:use #:cl)
-  (:export #:*root* #:run-toplevel #:check #:build))
+  (:export #:*root* #:run-toplevel #:check #:build #:expand #:serve-swank))
 
 (in-package #:ws)
 
@@ -18,6 +19,9 @@
 (defparameter *brick-dirs* '("components/" "bases/" "development/" "projects/")
   "Directories searched (recursively) for the workspace's .asd files.")
 
+(defparameter *max-lines* 30
+  "Most problem lines a tool prints; the rest are only in its log file.")
+
 (asdf:initialize-source-registry
  `(:source-registry
    ,@(loop for dir in *brick-dirs*
@@ -26,7 +30,53 @@
              collect `(:tree ,path))
    :ignore-inherited-configuration))
 
+;; Redefining a package differently from its defpackage is an error, not a warning.
+#+sbcl (setf sb-ext:*on-package-variance* '(:error t))
+
+(defvar *log* (make-broadcast-stream)
+  "The current tool's full log (target/<tool>/<system>.log).")
+
+;;; Small helpers
+
+(defun one-line (text &optional (max 300))
+  "TEXT with each whitespace run collapsed to one space, cut to MAX characters."
+  (let ((words (uiop:split-string (substitute-if #\Space (lambda (c) (member c '(#\Tab #\Newline #\Return #\Page))) text))))
+    (let ((line (format nil "~{~a~^ ~}" (remove "" words :test #'string=))))
+      (if (> (length line) max) (concatenate 'string (subseq line 0 (- max 3)) "...") line))))
+
+(defun print-limited (lines &optional (stream *standard-output*))
+  "Print at most *MAX-LINES* of LINES, then how many were left out."
+  (loop for line in lines for i from 0
+        while (< i *max-lines*)
+        do (format stream "~a~%" line))
+  (when (> (length lines) *max-lines*)
+    (format stream "... ~d more (see the log)~%" (- (length lines) *max-lines*))))
+
+(defun tail-lines (text n)
+  (let ((lines (uiop:split-string (string-right-trim '(#\Newline) text) :separator '(#\Newline))))
+    (last lines n)))
+
+(defun log-path (tool system)
+  (let ((path (merge-pathnames (format nil "target/~a/~a.log" tool (substitute #\_ #\/ system))
+                               *root*)))
+    (ensure-directories-exist path)
+    path))
+
+(defmacro with-log ((tool system) &body body)
+  "Run BODY with *LOG* writing to target/TOOL/SYSTEM.log."
+  `(with-open-file (*log* (log-path ,tool ,system) :direction :output
+                          :if-exists :supersede :if-does-not-exist :create)
+     ,@body))
+
+(defun fiveam (name)
+  "The FiveAM symbol NAME (FiveAM is only loaded with the test systems)."
+  (or (uiop:find-symbol* name :fiveam nil)
+      (error "FiveAM has no symbol ~a" name)))
+
+;;; Process control
+
 (defun quit (code)
+  (finish-output *log*)
   (finish-output *standard-output*)
   (finish-output *error-output*)
   (uiop:quit code))
@@ -35,43 +85,195 @@
   "Call THUNK; exit 0 when it returns, 1 with a one-line message when it signals an error."
   (handler-case (progn (funcall thunk) (quit 0))
     (error (e)
-      (format *error-output* "~&ERROR: ~a~%" e)
+      (format t "~&ERROR: ~a~%" (one-line (princ-to-string e)))
       (quit 1))))
+
+;;; Loading
+
+(defmacro capturing-output ((var) &body body)
+  "Run BODY with standard and error output captured in VAR (a string stream), then
+copy it to the log; if BODY exits non-locally (an error), also print its last lines."
+  (let ((ok (gensym "OK")))
+    `(let ((,var (make-string-output-stream))
+           (,ok nil))
+       (unwind-protect
+            (multiple-value-prog1
+                (let ((*standard-output* ,var)
+                      (*error-output* ,var)
+                      (*compile-verbose* nil) (*compile-print* nil) (*load-verbose* nil))
+                  ,@body)
+              (setf ,ok t))
+         (let ((text (get-output-stream-string ,var)))
+           (write-string text *log*)
+           (unless ,ok
+             (print-limited (tail-lines text *max-lines*))))))))
+
+(defun load-quietly (system)
+  "Load SYSTEM with Quicklisp, which fetches a missing library at the version
+pinned in qlfile.lock. Its warnings are not ours to fix: they go to the log only.
+System names must be lowercase: quickload lowercases them."
+  (capturing-output (out)
+    (handler-bind ((warning (lambda (w)
+                              (format *log* "~&; ignored warning: ~a~%" w)
+                              (let ((r (find-restart 'muffle-warning w)))
+                                (when r (invoke-restart r))))))
+      (uiop:symbol-call :ql :quickload system :silent t))))
+
+(defun dependency-name (spec)
+  "The system name in an ASDF :depends-on SPEC, or NIL for one we do not follow."
+  (cond ((or (stringp spec) (symbolp spec)) (string-downcase (string spec)))
+        ((and (consp spec) (eq (first spec) :version)) (dependency-name (second spec)))
+        ((and (consp spec) (eq (first spec) :feature))
+         (and (uiop:featurep (second spec)) (dependency-name (third spec))))
+        (t nil)))
+
+(defun dependencies (systems)
+  "Every system the SYSTEMS depend on directly, except the SYSTEMS themselves."
+  (let ((names '()))
+    (dolist (system systems (nreverse names))
+      (dolist (spec (asdf:system-depends-on (asdf:find-system system)))
+        (let ((name (dependency-name spec)))
+          (when (and name
+                     (not (member name systems :test #'string-equal))
+                     (not (member name names :test #'string-equal)))
+            (push name names)))))))
+
+(defun source-files (component)
+  (cond ((typep component 'asdf:module)
+         (mapcan #'source-files (copy-list (asdf:component-children component))))
+        ((typep component 'asdf:cl-source-file) (list component))))
+
+(defun delete-fasls (system)
+  "Delete SYSTEM's compiled files, so loading it compiles every file again and
+shows every warning. (ASDF's :force would also reload the .asd files.)"
+  (let ((compile (asdf:make-operation 'asdf:compile-op)))
+    (dolist (file (source-files (asdf:find-system system)))
+      (mapc #'uiop:delete-file-if-exists (asdf:output-files compile file)))))
+
+(defun ignorable-warning-p (w)
+  "Warnings compile-strictly lets through: SBCL reports a macro as redefined when
+the fasl loads right after its file was compiled. (A function defined twice is
+still reported.)"
+  (declare (ignorable w))
+  #+sbcl (typep w 'sb-kernel:redefinition-with-defmacro)
+  #-sbcl nil)
+
+(defun warning-line (w)
+  (one-line (format nil "~:[WARNING~;STYLE-WARNING~]: ~a" (typep w 'style-warning) w)))
+
+(defun compile-strictly (systems)
+  "Compile and load SYSTEMS from source (the dependencies are already loaded).
+Every warning and style-warning they produce is a failure: an undefined function
+or variable usually means a misspelled or invented symbol. (SBCL reports those
+at compile time; ECL does not, so on ECL they surface as test errors.)"
+  (let ((problems '()))
+    (handler-case
+        (capturing-output (out)
+          (handler-bind ((warning (lambda (w)
+                                    (unless (ignorable-warning-p w)
+                                      (push (warning-line w) problems))
+                                    (let ((r (find-restart 'muffle-warning w)))
+                                      (when r (invoke-restart r))))))
+            (mapc #'delete-fasls systems)
+            (asdf:load-system (car (last systems)))))
+      (error (e)
+        (push (one-line (format nil "ERROR: ~a" e)) problems)))
+    (when problems
+      (print-limited (reverse problems))
+      (format t "FAIL compile ~a: ~d problem~:p~%" (first systems) (length problems))
+      (quit 1))))
+
+;;; check
 
 (defun suite-name (system)
   "The FiveAM suite of SYSTEM: a keyword spelled like the system, e.g. :acme.hello."
   (intern (string-upcase system) :keyword))
 
-(defun load-quietly (system)
-  "Load SYSTEM with Quicklisp, which fetches a missing library at the version
-pinned in qlfile.lock, keeping compiler chatter out of the output unless the
-load fails. System names must be lowercase: quickload lowercases them."
-  (let ((log (make-string-output-stream))
-        (ok nil))
-    (unwind-protect
-         (let ((*standard-output* log)
-               (*compile-verbose* nil) (*compile-print* nil) (*load-verbose* nil))
-           (uiop:symbol-call :ql :quickload system :silent t)
-           (setf ok t))
-      (unless ok
-        (write-string (get-output-stream-string log) *error-output*)))))
+(defun failure-line (result)
+  (format nil "~:[FAIL~;ERROR~] ~a: ~a"
+          (typep result (fiveam "UNEXPECTED-TEST-FAILURE"))
+          (funcall (fiveam "NAME") (funcall (fiveam "TEST-CASE") result))
+          (one-line (princ-to-string (funcall (fiveam "REASON") result)))))
+
+(defun run-suite (system)
+  "Run SYSTEM's suite: one line per failure on standard output, FiveAM's full
+explanation in the log. Returns true when every test passed."
+  (let ((suite (suite-name system)))
+    (unless (funcall (fiveam "GET-TEST") suite)
+      (error "~a/test defines no FiveAM suite named ~s" system suite))
+    (let* ((results (let ((*standard-output* *log*))
+                      (progv (list (fiveam "*TEST-DRIBBLE*")) (list *log*)
+                        (funcall (fiveam "RUN") suite))))
+           (failed (remove-if-not (lambda (r) (typep r (fiveam "TEST-FAILURE"))) results))
+           (skipped (count-if (lambda (r) (typep r (fiveam "TEST-SKIPPED"))) results)))
+      (progv (list (fiveam "*TEST-DRIBBLE*")) (list *log*)
+        (funcall (fiveam "EXPLAIN!") results))
+      (print-limited (mapcar #'failure-line failed))
+      (format t "~:[ok~;FAIL~] ~a: ~d check~:p, ~d failed~[~:;, ~:*~d skipped~]~%"
+              failed system (length results) (length failed) skipped)
+      (null failed))))
 
 (defun check (system)
-  "Load SYSTEM in this fresh image and run its FiveAM suite from SYSTEM/test, if
-that test system exists. Exits 0 only when every test passes."
-  (let ((test-system (concatenate 'string system "/test")))
-    (cond ((asdf:find-system test-system nil)
-           (load-quietly test-system)
-           (let ((suite (suite-name system)))
-             (unless (uiop:symbol-call :fiveam :get-test suite)
-               (error "~a defines no FiveAM suite named ~s" test-system suite))
-             (quit (if (uiop:symbol-call :fiveam :run! suite) 0 1))))
-          (t
-           (load-quietly system)
-           (format t "~&~a loaded; it has no test system.~%" system)
-           (quit 0)))))
+  "The Red -> Green loop for one system, in this fresh image: load its
+dependencies quietly, compile SYSTEM and SYSTEM/test from source with warnings
+as failures, then run its FiveAM suite. Exits 0 only when all of it passes."
+  (with-log ("check" system)
+    (let* ((test-system (concatenate 'string system "/test"))
+           (has-tests (asdf:find-system test-system nil))
+           (systems (if has-tests (list system test-system) (list system))))
+      (dolist (dependency (dependencies systems))
+        (load-quietly dependency))
+      (compile-strictly systems)
+      (cond (has-tests (quit (if (run-suite system) 0 1)))
+            (t (format t "ok ~a: compiled, no test system~%" system)
+               (quit 0))))))
+
+;;; build
 
 (defun build (system)
   "Load SYSTEM and run its :build-operation (asdf:make), e.g. a project's binary."
+  (with-log ("build" system)
+    (load-quietly system)
+    (capturing-output (out)
+      (asdf:make system))))
+
+;;; expand
+
+(defun expand (system form-text package-name &key all)
+  "Load SYSTEM (and SYSTEM/test when that defines PACKAGE-NAME), read FORM-TEXT
+in PACKAGE-NAME (no #. evaluation) and print its macroexpand-1, or its full
+macroexpand when ALL. A gensym used twice prints as #1=#:G1 ... #1#."
   (load-quietly system)
-  (asdf:make system))
+  (let ((test-system (concatenate 'string system "/test")))
+    (when (and (not (find-package (string-upcase package-name)))
+               (asdf:find-system test-system nil))
+      (load-quietly test-system)))
+  (let* ((package (or (find-package (string-upcase package-name))
+                      (error "No package named ~a (is it defined by ~a?)" package-name system)))
+         (form (let ((*package* package) (*read-eval* nil))
+                 (read-from-string form-text)))
+         (expansion (if all (macroexpand form) (macroexpand-1 form))))
+    (let ((*package* package) (*print-case* :downcase) (*print-right-margin* 100)
+          (*print-pretty* t) (*print-circle* t) (*print-gensym* t))
+      (format t "~s~%" expansion))))
+
+;;; Swank, for people working from an editor
+
+(defun write-file-atomically (path text)
+  ;; No type on the temporary name: rename-file would copy it onto the target.
+  (let ((tmp (make-pathname :name (concatenate 'string (pathname-name path) "-tmp")
+                            :type nil :defaults path)))
+    (with-open-file (s tmp :direction :output :if-exists :supersede)
+      (write-string text s))
+    (rename-file tmp path)))
+
+(defun serve-swank (port-file)
+  "Load the development system and Swank, start Swank on a free loopback port,
+write that port to PORT-FILE, and serve until the process is stopped."
+  (load-quietly "{{top_ns}}.development")
+  (load-quietly "swank")
+  (let ((port (uiop:symbol-call :swank :create-server :port 0 :dont-close t)))
+    (write-file-atomically (merge-pathnames port-file *root*) (format nil "~d~%" port))
+    (format t "Swank on 127.0.0.1:~d~%" port)
+    (finish-output)
+    (loop (sleep 3600))))

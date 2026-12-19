@@ -18,7 +18,8 @@ TOPLEVEL="(ws:run-toplevel (lambda () $FORM))"
 case "$IMPL" in
   sbcl) exec sbcl --noinform --non-interactive --no-sysinit --no-userinit \
           --load .qlot/setup.lisp --load scripts/lisp/workspace.lisp --eval "$TOPLEVEL" </dev/null ;;
-  ecl)  exec ecl -norc -load .qlot/setup.lisp -load scripts/lisp/workspace.lisp \
+  ecl)  exec ecl -norc -eval '(setf *load-verbose* nil)' \
+          -eval '(load ".qlot/setup.lisp")' -eval '(load "scripts/lisp/workspace.lisp")' \
           -eval "$TOPLEVEL" </dev/null ;;
   *) echo "unknown Lisp: $IMPL (use sbcl or ecl)" >&2; exit 2 ;;
 esac

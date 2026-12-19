@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
-# Load one system in a fresh Lisp and run its FiveAM suite: the Red -> Green loop.
+# The Red -> Green loop: one system in a fresh Lisp (no REPL state, no port).
 #
 #   scripts/check.sh {{top_ns}}.hello              # SBCL
 #   scripts/check.sh {{top_ns}}.hello --lisp ecl   # ECL
 #
-# The suite is the system's test system (<system>/test), whose suite is named by
-# the keyword :<system>. Exit 0 only when the system loads and every test passes.
+# 1. loads the system's dependencies quietly (libraries pinned in qlfile.lock);
+# 2. compiles the system and <system>/test from source: every warning and
+#    style-warning (undefined function or variable = a typo or an invented
+#    symbol) is a failure;
+# 3. runs the FiveAM suite named :<system>.
+# Prints one line per problem (at most 30) and a summary line; the full output
+# is in target/check/<system>.log. Exit 0 only when all of it passes. The FAIL
+# lines are the Red evidence to record.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() { sed -n '2,8p' "$0" >&2; exit 2; }
+usage() { sed -n '2,16p' "$0" >&2; exit 2; }
 SYSTEM=""; IMPL=sbcl
 while [ $# -gt 0 ]; do
   case "$1" in
