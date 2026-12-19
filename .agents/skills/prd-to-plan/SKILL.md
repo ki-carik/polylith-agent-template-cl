@@ -1,6 +1,6 @@
 ---
 name: prd-to-plan
-description: Digest a PRD (prd.md or a given path) into this workspace's spec/plan.md, AGENTS.md invariants and a full spec/batches.md with executor and review prompts, ready for the run-batches workflow. Use when the user asks to turn a PRD, product brief or requirements doc into a plan, architecture, batches or work breakdown.
+description: Digest a PRD (prd.md or a given path) into this workspace's spec/plan.md, AGENTS.md invariants, and a full set of batch task files with a tracker in spec/batches.md, ready for the run-batches workflow. Use when the user asks to turn a PRD, product brief or requirements doc into a plan, architecture, batches or work breakdown.
 ---
 Turn the product requirements document into a buildable plan and a sequence of batches.
 You are the planner (`higher-tier model` role). Do not write product code.
@@ -12,12 +12,12 @@ If there is no PRD, stop and point the user at `docs/prd-template.md`.
 ## 1. Read everything first
 
 - The whole PRD, plus any files it links to inside the repo.
-- `AGENTS.md`, `spec/polylith-guide.md`, `spec/plan.md`, `spec/batches.md` (header, tracker, Batch 1, and the batch template at the bottom).
-- The current workspace: `workspace.edn`, `deps.edn`, `components/`, `bases/`, `projects/`, if they exist.
+- `AGENTS.md`, `spec/polylith-guide.md`, `spec/plan.md`, `spec/batches.md`, `spec/batches/01-workspace.md` and `spec/batches/TEMPLATE.md`.
+- The current workspace: `workspace.sexp`, `qlfile`, and `scripts/poly map` for the bricks that exist.
 
 Decide the mode:
-- **Greenfield** (spec files still hold `{{...}}` placeholders, no bricks): write the full plan and all batches.
-- **Existing plan** (spec already filled in): do NOT rewrite it. Diff the PRD against `spec/plan.md`, list what is new or changed, confirm that list with the user, then add each change as new batches the way the plan-batch workflow (`.agents/skills/plan-batch/SKILL.md`) does (contract in `spec/plan.md` marked `(Batch N)`, then the batch). Skip to step 7.
+- **Greenfield** (spec files still hold `{{...}}` placeholders, only the `hello` example bricks): write the full plan and all batches.
+- **Existing plan** (spec already filled in): do NOT rewrite it. Diff the PRD against `spec/plan.md`, list what is new or changed, confirm that list with the user, then add each change as new batches the way the plan-batch workflow (`.agents/skills/plan-batch/SKILL.md`) does. Skip to step 7.
 
 ## 2. Extract the requirements
 
@@ -25,10 +25,8 @@ Build a numbered list in your working notes, one testable statement each:
 IDs: `R` functional, `N` non-functional (keep the PRD's own IDs if it has them), `S` security/safety defaults you add (step 4), `A` assumptions (step 3). All of them appear in the traceability table in `spec/plan.md` Section 0.
 
 - `R1..Rn` functional requirements (user stories, flows, rules, limits, roles, states, error cases),
-- `N1..Nn` non-functional ones (platforms and screen sizes, languages, performance and scale, availability, security, privacy, audience such as children, accessibility, compliance, budget and hosting),
+- `N1..Nn` non-functional ones (platforms, screen sizes if there is UI, languages, performance and scale, availability, security, privacy, audience such as children, accessibility, compliance, budget and hosting),
 - integrations and data (what is stored, how long, who may see it), monetization, explicit non-goals.
-
-Keep the PRD's own IDs if it has them. Every later decision must trace back to one of these.
 
 ## 3. Resolve gaps before designing
 
@@ -36,57 +34,55 @@ List ambiguities, contradictions and missing decisions. Ask the user (one batch 
 
 ## 4. Design the Polylith architecture
 
-- **Components** by responsibility, not by layer. Prefer pure domain logic in `.cljc` (testable on the JVM and in the browser); server-only state, IO and persistence in `.clj`; browser engines (rendering, audio, DOM) in `.cljs` with their pure parts in a `.cljc` model namespace.
-- **Bases** stay thin: HTTP/WebSocket server, SPA, CLI, workers. **Projects**: one per deployable artifact.
-- The dependency graph must be acyclic: components depend only on other components' `ifc`. Draw it.
-- **Contracts**: decide whether to use Malli for data contracts (`spec/polylith-guide.md` Section 8); recommended when bricks exchange non-trivial maps or the server takes untrusted structured input. Record the choice.
-- **Libraries**: choose few and boring ones. Do not guess versions: look them up (`clojure -X:deps find-versions :lib <group/artifact>`, `npm view <pkg> version`) and pin them in the plan.
-- **Security and safety by default**, whatever the PRD forgets: untrusted input parsed with `clojure.edn/read-string` and size-capped, server-authoritative rules, secrets from the environment compared in constant time, rate limits on anything guessable, no secrets or other users' data in responses or logs.
+- **Components** by responsibility, not by layer: one ASDF system each (`components/<c>/{{top_ns}}.<c>.asd`), code in `core`, public API as the symbols `ifc.lisp` re-exports. Keep domain logic pure and portable (SBCL and ECL); IO, persistence and implementation-specific code sit in their own components behind an `ifc`.
+- **Bases** stay thin: CLI, HTTP server, worker. **Projects**: one per deployable binary.
+- **Web is optional.** Plan a web base only when the PRD has a browser UI; it serves plain JS, HTML and CSS from `bases/<web>/static/`, with no build step.
+- The dependency graph must be acyclic: components depend only on other components' `ifc` packages, never on bases. Draw it.
+- **Contracts**: exported symbols, lambda lists, CLOS classes and generic functions, and conditions with their slots. Validate at the edges with `check-type` and your own conditions.
+- **Libraries**: few and boring. Do not guess names or versions: check the Quicklisp project exists (`qlot add <name>` in a scratch copy, or the dist's `releases.txt`) and that it loads on ECL as well as SBCL. Pin them in the plan; Batch 1 adds them to `qlfile`.
+- **External services** (payments, email, third-party APIs): an `ifc` with a fake system the development project loads, and a live system only the deployable project loads.
+- **Security and safety by default**, whatever the PRD forgets: untrusted input is size-capped and parsed as JSON (never with the Lisp reader; `*read-eval*` nil everywhere), server-authoritative rules, secrets from the environment compared in constant time, rate limits on anything guessable, no secrets or other users' data in responses or logs.
 
 ## 5. Write the spec
 
 `spec/plan.md` (replace the skeleton, keep its section structure):
-- **1. Product Summary** from the PRD, plus non-goals, constraints and the **Assumptions** list.
 - **0. Requirements Traceability** table at the top: `R/N id | requirement (short) | brick(s) | batch`.
-- **2. Workspace**: aliases, pinned versions, `.gitignore`.
-- **3. Component Contracts**: one subsection per component with `ifc` functions, arities, argument and return shapes, edge cases (nil, empty, invalid, limits) and error keys, precise enough that a test can be written from the text alone.
-- **4. Bases & Projects**: routes and messages (with exact payload shapes), wiring, configuration as environment variables with defaults.
-- **5. UI** (if any): `:root` design tokens, target screen sizes (check 320-430 px wide for phones), every user-facing string in every supported language, ASCII wireframes per screen.
+- **1. Product Summary** from the PRD, plus non-goals, constraints and the **Assumptions** list.
+- **2. Workspace**: libraries (Quicklisp project and system names), Lisp versions, `.gitignore` additions.
+- **3. Component Contracts**: one subsection per component with its `ifc` exports, lambda lists, argument and return shapes, edge cases (nil, empty, invalid, limits) and conditions, precise enough that a test can be written from the text alone.
+- **4. Bases & Projects**: commands, routes and messages (with exact payload shapes), wiring, configuration as environment variables with defaults.
+- **5. UI** (if any): design tokens, target screen sizes (check 320-430 px wide for phones), every user-facing string in every supported language, ASCII wireframes per screen.
 - **6. Operations**: hosting, data that must survive restarts, backups, cost.
 
-`AGENTS.md`: fill Section 4 (product, safety and security invariants) and Section 6 (UI invariants) with short, testable NON-NEGOTIABLE rules from the PRD and your security defaults. Remove placeholder lines you do not use.
+`AGENTS.md`: fill Section 4 (product, safety and security invariants) and Section 6 (UI invariants, or delete it when there is no UI) with short, testable NON-NEGOTIABLE rules from the PRD and your security defaults. Remove placeholder lines you do not use.
 
 ## 6. Cut the batches
 
-The workspace skeleton already exists and passes `scripts/gate.sh`. Keep Batch 1 (workspace check & product libraries), filling in the chosen libraries; if the product has no browser code, keep its step that deletes the ClojureScript setup. Then order by dependency:
-1. shared domain `.cljc` components (small, pure, quick wins),
-2. server-side state and persistence components,
-3. server base and the deployable project (with an e2e smoke helper in `development/`),
-4. browser engines and the SPA base, screen by screen,
-5. integrations (payments, email, third-party APIs) each in its own batch: first the interface plus a fake implementation under the `+default` profile (`spec/polylith-guide.md` Section 7), buildable now; the live implementation in a later batch gated on the owner having credentials,
-6. a final batch: end-to-end verification on real browsers at the target sizes, README, and a release build. It also settles deployment: fill `extras/deploy-ec2` (`MAIN_NS`, `DOMAIN`, `AWS_REGION`, the health URL; production listens on `$PORT`, 8080 behind Caddy, while dev defaults to 3000) and list every environment variable in `spec/plan.md` 4.2, or delete `extras/` when the plan hosts elsewhere.
+The workspace skeleton already exists and passes `scripts/gate.sh`. Keep Batch 1 (`spec/batches/01-workspace.md`: workspace check & library pins), filling in the chosen libraries. Then order by dependency:
+1. shared domain components (small, pure, quick wins),
+2. state and persistence components,
+3. bases and the deployable projects (with an end-to-end smoke test in `development/`),
+4. the web base and its pages, screen by screen, if there is UI,
+5. integrations, each in its own batch: first the `ifc` plus the fake system, buildable now; the live system in a later batch gated on the owner having credentials,
+6. a final batch: end-to-end verification (real browsers at the target sizes if there is UI), README, a release build, removing the `hello` example bricks, and deployment: adapt `extras/deploy-ec2` (written for a JVM jar: run the project binary instead) and list every environment variable in `spec/plan.md` 4, or delete `extras/` when the plan hosts elsewhere.
 
-Browser code: Batch 1 creates the `web-app` base stub (`init!`), because the gate compiles ClojureScript as soon as any `.cljs` exists under `bases/`. Static files follow the convention in `spec/polylith-guide.md` Section 4.
-
-Rules for each batch:
+Each batch is a task file `spec/batches/NN-<slug>.md` written from `TEMPLATE.md`, plus a tracker row in `spec/batches.md`:
 - **One session of work**: 1-3 bricks or one vertical slice, independently testable, ending in a commit. Split anything bigger.
-- **Tier**: `lower-tier model` for mechanical work that copies an existing pattern (dictionaries, wiring), `mid-tier model` for ordinary TDD work, `higher-tier model` for risky cross-cutting work (security, money, concurrency, data migration, performance). The reviewer is always `higher-tier model`.
-- **Execution Prompt**, following the template at the bottom of `spec/batches.md`: what to read first (exact plan sections and existing files), numbered TDD steps per brick with the edge cases the tests must cover (tests first, run and seen failing, Red evidence recorded per AGENTS.md 3.2), docs to update, real-browser scenarios when there is UI (`docs/browser-testing.md`), the Clean-Room Pre-Commit Gate (`scripts/gate.sh --release`), then tick + Executor Notes (files, Red evidence per new test, test summary) + the exact `feat(batch-N): ...` commit message and "Do not push or deploy".
-- **Review Prompt**: an `[Executor Notes — Batch N]` placeholder (including Red evidence), a check that every new test has plausible Red evidence, what to verify in `git show HEAD`, the risky edge cases to attack in the live nREPL, browser re-checks, the gate, the exact `review(batch-N): ...` commit message, and `git tag stable-batch-N`.
-- Add a tracker row per batch; leave every box `[ ]`.
+- **Contract** at most 80 lines quoted from `spec/plan.md`, with 3-5 failing FiveAM assertions written out; **Read only** names exact files; **Steps** are numbered TDD steps (stub `core`, tests seen failing with `scripts/check.sh`, FAIL lines recorded), edge cases, docs to update, browser scenarios if there is UI, the gate, Handoff, tick and the exact `feat(batch-N): ...` commit; **Review** lists the risky edge cases with their expected results.
+- **Tier**: `lower-tier model` for mechanical work that copies an existing pattern, `mid-tier model` for ordinary TDD work, `higher-tier model` for risky cross-cutting work (security, money, concurrency, data migration, performance). The reviewer is always `higher-tier model`.
+- Leave every tracker box `[ ]`.
 
 ## 7. Check your own work before committing
 
-- Every edge case a Review Prompt tells the reviewer to attack has its expected result written in `spec/plan.md` (e.g. text after the first EDN form: rejected or ignored?), and every error key a contract uses appears in the plan's error-key list.
+- Every edge case a task's Review list attacks has its expected result written in `spec/plan.md`, and every condition a contract signals appears in the plan.
 - Invisible or unusual characters in the spec are written as escapes (`U+00A0`, `U+2028`), never pasted raw.
-
 - Every `R`/`N` requirement maps to at least one brick and batch; every brick in the plan is built by some batch; no batch depends on a later one.
-- Every contract in a batch prompt exists in `spec/plan.md` with the same names and arities.
-- No `{{...}}` placeholders remain in `AGENTS.md`, `spec/plan.md` or `spec/batches.md` (other than the batch template comment); no AI vendor or model names in any repo file; tracker rows match batch sections.
+- Every Contract in a task file matches `spec/plan.md` with the same names and lambda lists.
+- No `{{...}}` placeholders remain in `AGENTS.md`, `spec/plan.md`, `spec/batches.md` or the task files (other than `TEMPLATE.md`); no AI vendor or model names in any repo file; tracker rows match the task files.
 
 ## 8. Commit and report
 
-Commit only `AGENTS.md`, `spec/plan.md` and `spec/batches.md`:
+Commit only `AGENTS.md`, `spec/plan.md`, `spec/batches.md` and `spec/batches/`:
 `git commit -m "docs(spec): plan <project> from PRD"` (or `docs(spec): plan batches N-M from PRD changes`).
 
 Report to the user: a one-paragraph architecture summary (bricks and how they depend), the assumptions you made, open questions, and the batch list (number, scope, executor tier). Next step: the run-batches workflow for batches 1 to <last> (or the new range).

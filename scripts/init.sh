@@ -3,7 +3,7 @@
 #   scripts/init.sh <project-name> <top-namespace>
 #   scripts/init.sh acme-shop acme
 #   scripts/init.sh acme-shop com.acme
-# <project-name>: lowercase, digits and dashes (used for jar, service and AWS names).
+# <project-name>: lowercase, digits and dashes (used for binary, service and AWS names).
 # <top-namespace>: the top package: one or more dot-separated parts of lowercase
 #   letters/digits, e.g. acme or com.acme (no dashes). Systems are then named
 #   acme.<brick> (components/<brick>/acme.<brick>.asd), packages acme.<brick>.core

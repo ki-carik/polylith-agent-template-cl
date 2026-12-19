@@ -98,13 +98,13 @@ Rules 1-4 apply to every project and always stay. Add the product's own rules fr
 
 ## 5. Multi-Agent Batch Workflow (Plan -> Execute -> Review -> Commit)
 
-Work is planned in `spec/plan.md` and cut into batches in `spec/batches.md`, each with an **Execution Prompt** and a **Review Prompt**.
+Work is planned in `spec/plan.md` and cut into batches. `spec/batches.md` holds the rules and the **tracker** (one row per batch, with its `Executed` and `Reviewed` boxes). Each batch is one **task file**, `spec/batches/NN-<slug>.md`: Contract, Read only, Steps, Handoff, Review, Review notes. An agent reads this file and its one task file, never other batches' files.
 **Naming rule**: never mention specific AI vendor or model names in repo files — refer ONLY to **`lower-tier model`**, **`mid-tier model`**, or **`higher-tier model`**. Tool-mandated paths and files (such as `.claude/`, `.gemini/` or `CLAUDE.md`) and commit trailers are exempt. The local mapping from tier to tool lives in the gitignored `scripts/agents.conf`.
 
 | Tier | Cost | Best Used For |
 |---|---|---|
 | `lower-tier model` | $ | Boilerplate bricks copying an established pattern, dictionaries, mechanical wiring, lint/doc cleanups |
-| `mid-tier model` | $$ | Default TDD executor for domain bricks, servers, UI views & tests |
+| `mid-tier model` | $$ | Default TDD executor for domain bricks, servers, UI & tests |
 | `higher-tier model` | $$$$ | Planning (`spec/plan.md`), cross-cutting audits, and **reviewing + fixing** every completed batch |
 
 ### Workflows (any agent)
@@ -119,17 +119,18 @@ The planning and batch workflows live as plain instructions in `.agents/skills/<
 When the user names one of these — as `/name args`, `$name args`, "run name ...", or in their own words ("turn prd.md into a plan", "run batches 3 to 5") — read that file and follow it, treating the words after the name as its arguments. Agents with native skill support may load the same files on their own; the instructions are identical either way.
 
 ### Step-by-Step Loop Per Batch
-1. **Plan** (`higher-tier model`, or `/plan-batch`): add the feature contract to `spec/plan.md`, then a new batch (tracker row + Execution Prompt + Review Prompt) to `spec/batches.md`, and commit `docs(spec): plan batch N <summary>`.
-2. **Execute** (suggested executor tier, `/run-batches N` automates 2-3):
-   - Complete Batch N using Live nREPL TDD + the Clean-Room Pre-Commit Gate (`scripts/gate.sh --release`).
-   - Update `spec/batches.md`: tick `- [x] Executed` (section and tracker table) and fill the **Executor Notes** in the Review Prompt with the exact files changed, the **Red evidence** for every new test, the test summary, measurements and subtle areas for the reviewer.
-   - Verify `git status` has no ignored/temp artifacts (`.nrepl-port`, `.cpcache/`, `.shadow-cljs/`, `node_modules/`, compiled JS, data files) and commit `feat(batch-N): <concise summary>`.
-3. **Review & Fix** (`higher-tier model`):
-   - Inspect `git show HEAD`, check Polylith boundaries, attack edge cases in the live nREPL, and verify every requirement in `spec/plan.md` + `AGENTS.md`.
-   - Check the **Red evidence**: every new test in the diff has a recorded failure that matches what it asserts. For a missing or implausible one, temporarily break the code under test (or revert it with `git stash`) and confirm the test fails; strengthen tests that cannot fail.
-   - Fix defects, missing edge-case tests, boundary leaks or lint warnings directly via TDD.
-   - Run the Clean-Room Pre-Commit Gate (`scripts/gate.sh --release`), tick `- [x] Reviewed`, fill in the batch's **Reviewer Notes** block, commit `review(batch-N): <summary>`, and tag it `git tag stable-batch-N` (Polylith's `stable-*` tags mark the last verified state).
-4. **Never** `git push`, deploy, or touch production from a batch unless the batch prompt says so.
+1. **Plan** (`higher-tier model`, or `plan-batch`): the contract goes into `spec/plan.md` marked `(Batch N)`; the task file quotes it, lists exactly what to read, and spells out the steps; add the tracker row; commit `docs(spec): plan batch N <summary>`.
+2. **Execute** (the task's executor tier; `run-batches N` automates steps 2-3):
+   - Read only what the task file lists. `scripts/poly map` prints every brick's public API without opening its files.
+   - TDD with `scripts/check.sh` (Section 3), then the Clean-Room Pre-Commit Gate (`scripts/gate.sh --release`).
+   - Fill the task file's **Handoff** (at most 15 lines: what was done, files, the Red evidence per new test, the gate result, gotchas for the reviewer), tick `Executed` in the tracker row, and edit only the `spec/plan.md` section the task names.
+   - `git status` shows no build output (`target/`, `projects/*/bin/`, `.qlot/`, `*.fasl`, data files); commit `feat(batch-N): <concise summary>`.
+3. **Review & Fix** (`higher-tier model`, in a fresh context):
+   - `scripts/review-pack.sh N` writes `target/review/batch-N.md`: the task's Contract, Handoff and Review list, the diff since the commit before `feat(batch-N)` (lockfiles left out), the executor's gate summary, and Section 7. Start from that file; open other files only where the diff points.
+   - Work through Section 7. Fix defects, missing edge-case tests and boundary leaks test-first (Red evidence for each).
+   - Run the gate, fill the task's **Review notes**, tick `Reviewed` in the tracker row, commit `review(batch-N): <summary>`, and tag it `git tag stable-batch-N` (`stable-*` tags mark the last verified state).
+4. Every process a step starts, the step stops: `scripts/repl.sh stop`, and any server or browser whose PID it wrote to `target/pids/<name>.pid`.
+5. **Never** `git push`, deploy, or touch production from a batch unless the task file says so.
 
 ---
 
@@ -139,3 +140,20 @@ When the user names one of these — as `/name args`, `$name args`, "run name ..
 2. **Mobile budget**: target `{{360x800 – 390x844}}` portrait (also check 320 and 430 wide). Every interactive control has a `>= 44x44px` touch target; text inputs use `font-size >= 16px` so mobile Safari never auto-zooms.
 3. **Labels never clip**: no text is cut off or overflows horizontally at any supported width or language. Prefer dropping decorations on narrow screens over shrinking labels.
 4. **{{Project-specific UI rule}}**.
+
+---
+
+## 7. Review Checklist
+
+`scripts/review-pack.sh` copies this section into every review pack.
+
+1. **Scope**: the diff does what the task's Steps ask and nothing from a later batch.
+2. **Red evidence**: every new test has a recorded failure that matches what it asserts. For a missing or implausible one, break the code under test (or `git stash` it) and confirm the test fails; strengthen tests that cannot fail.
+3. **Contract**: names, lambda lists, return values, conditions and edge cases match the task's Contract exactly.
+4. **Boundaries**: other bricks use only `<brick>.ifc` symbols (no `::`, no `.core` package); `ifc.lisp` holds only its `defpackage`; components never depend on bases; no dependency cycles.
+5. **Portability**: no unguarded implementation packages (`sb-*`, `ext:`) in brick code; it passes on SBCL and ECL.
+6. **Safety** (Section 4): untrusted input never reaches the Lisp reader; `*read-eval*` stays nil; secrets never reach logs, errors or git.
+7. **Edge cases**: tests cover nil, empty, wrong type, limits, and every condition the contract signals.
+8. **Macros**: the expected and real expansion are in the Handoff; tests show each argument is evaluated once and no user variable is captured.
+9. **Hygiene**: no build output committed; no vendor or model names in repo files; every process the step started is stopped.
+10. **Gate**: `scripts/gate.sh --release` passes from a cold shell.

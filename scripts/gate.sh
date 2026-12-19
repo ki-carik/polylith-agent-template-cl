@@ -6,8 +6,8 @@
 #   scripts/gate.sh             # every system: load + FiveAM suite, on SBCL
 #   scripts/gate.sh --release   # also build each project's binary (SBCL)
 #
-# Logs: target/gate/<step>.log. (Port in progress: poly check, ECL, lint and
-# format join this gate with the workspace tool.)
+# Logs: target/gate/<step>.log; one line per step in target/gate/summary.txt.
+# (Port in progress: poly check, ECL, lint and format join this gate later.)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,13 +27,17 @@ rm -rf "$LOGS"; mkdir -p "$LOGS"
 asd_files() { find "$@" -name '*.asd' -not -path '*/fixtures/*' 2>/dev/null | sort; }
 system_of() { basename "$1" .asd; }
 
+# One line per step, also kept in target/gate/summary.txt for the review pack.
+SUMMARY="$LOGS/summary.txt"
+say() { printf '%s\n' "$*" | tee -a "$SUMMARY"; }
+
 run_step() { # <label> <log> <command...>
   local label="$1" log="$2"; shift 2
   if "$@" >"$log" 2>&1; then
-    printf 'ok    %s\n' "$label"
+    say "ok    $label"
   else
-    printf 'FAIL  %s  (log: %s)\n' "$label" "$log"
-    tail -30 "$log"
+    say "FAIL  $label  (log: $log)"
+    tail -30 "$log" | tee -a "$SUMMARY"
     exit 1
   fi
 }
@@ -52,4 +56,4 @@ if [ "$RELEASE" = 1 ]; then
   done < <(asd_files projects)
 fi
 
-echo "gate passed"
+say "gate passed $(date -u +%Y-%m-%dT%H:%M:%SZ) at $(git rev-parse --short HEAD)$(git diff --quiet HEAD 2>/dev/null || echo ' + uncommitted changes')"

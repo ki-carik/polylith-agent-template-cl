@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Usage: scripts/agent.sh "<tier>" "<prompt>"
-# Looks up the tier's agent and model in scripts/agents.conf and runs it with the prompt.
+# Looks up the tier's agent and model in scripts/agents.conf (or $AGENTS_CONF) and runs
+# it with the prompt.
 set -euo pipefail
 TIER="$1"; PROMPT="$2"
-CONF="$(dirname "$0")/agents.conf"
+CONF="${AGENTS_CONF:-$(dirname "$0")/agents.conf}"
 # No local config yet: fall back to the example (every tier = self).
 [ -f "$CONF" ] || CONF="$(dirname "$0")/agents.conf.example"
 
@@ -31,4 +32,4 @@ while [ $i -lt ${#TOKENS[@]} ]; do
   esac
   i=$((i+1))
 done
-"${ARGS[@]}"
+exec "${ARGS[@]}" # exec: a timeout or kill reaches the agent itself
