@@ -31,43 +31,36 @@ Every requirement and where it is built. IDs: `R` functional and `N` non-functio
 
 ## 2. Polylith Workspace & Dependency Specification (Batch 1)
 
-### 2.1 `workspace.edn`
-See `spec/polylith-guide.md` Section 2 (`:top-namespace "{{TOP_NS}}"`, `:interface-ns "ifc"`, `:dialects ["clj" "cljs"]`).
+### 2.1 `workspace.sexp`
+See `spec/polylith-guide.md` Section 2 (`:top-package "{{top_ns}}"`, `:interface "ifc"`, `:lisps ("sbcl" "ecl")`).
 
-### 2.2 Root `deps.edn` Libraries & Aliases
-| Alias | Purpose |
-|---|---|
-| `:dev` | `development/src` + every brick as `:local/root` + shared libraries |
-| `:test` | every brick's `test` path + `development/test` |
-| `:nrepl` | `nrepl.cmdline` without `--port` (writes `.nrepl-port`) |
-| `:poly` | `polylith/clj-poly` CLI |
-| `:build` | `tools.build` (`clojure -T:build uber`) |
-| `:lint` / `:fmt` | clj-kondo and cljfmt (used by `scripts/gate.sh`) |
-| `:cljs` | shadow-cljs + UI libraries (only with ClojureScript) |
+### 2.2 Libraries (Quicklisp project and system)
+Libraries are pinned with Qlot: `qlfile` lists Quicklisp projects, `qlfile.lock` pins their exact versions, and `qlot install` fetches them into `.qlot/` (scripts load `.qlot/setup.lisp` themselves; no init files). Each brick lists the ASDF systems it uses in its `.asd` `:depends-on`. Product libraries (Quicklisp project, the system name it provides, and the pinned version — looked up, never guessed): {{list them here; Batch 1 adds them to qlfile, runs qlot install, and commits qlfile.lock}}.
 
-The skeleton already pins Clojure and the tooling. Product libraries (exact versions, looked up, never guessed): {{list them here; Batch 1 adds them}}.
+### 2.3 Lisp versions
+`.lisp-versions` pins the SBCL and ECL versions every brick must compile and pass its tests on (`scripts/gate.sh` checks them; CI installs them). {{Lisp versions to pin, if different from the skeleton}}.
 
-### 2.3 `package.json` & `shadow-cljs.edn` (only with ClojureScript)
-Builds: `:app` (browser) and `:test` (`:node-test`, `:ns-regexp "-test$"`). Scripts: `watch`, `compile`, `release`, `test:cljs`.
+### 2.4 ASDF systems
+Every brick is one ASDF system named `{{top_ns}}.<brick>` (lowercase, top package included) declared in `components/<brick>/{{top_ns}}.<brick>.asd`. A component exposes `{{top_ns}}.<brick>.ifc`; bases have no `ifc` package; `projects/<name>/{{top_ns}}.projects.<name>.asd` lists the bricks a binary ships and builds it with `asdf:make` (SBCL).
 
-### 2.4 `.gitignore`
-`.nrepl-port`, `.cpcache/`, `.clj-kondo/.cache/`, `.lsp/.cache/`, `target/`, `.shadow-cljs/`, `node_modules/`, compiled JS output, local data dirs, `scripts/agents.conf`.
+### 2.5 `.gitignore`
+`.qlot/`, `*.fasl`, `*.fas`, `target/`, `.swank-port`, `.swank-pid`, `projects/*/bin/`, local data dirs, `scripts/agents.conf`, `.commandcode/`.
 
 ---
 
-## 3. Component Contracts (`{{TOP_NS}}.<component>.ifc`)
+## 3. Component Contracts (`{{top_ns}}.<component>.ifc`)
 
 <!-- One subsection per brick. Template: -->
 
-### 3.1 `components/{{name}}` (`.cljc` — Batch {{N}})
-Namespace: `{{TOP_NS}}.{{name}}.ifc`
+### 3.1 `components/{{name}}` (Batch {{N}})
+Package: `{{top_ns}}.{{name}}.ifc` (system `{{top_ns}}.{{name}}`)
 
 {{One paragraph: responsibility and why it is a separate brick.}}
 
 - `({{fn}} {{args}})` -> {{return shape}}. {{Edge cases: nil, empty, invalid, limits.}}
 - `({{fn}} {{args}})` -> {{return shape}}.
-- Errors: {{error keys / exceptions and when}}.
-- Schemas (if Malli is used): {{schema names exposed through ifc}}.
+- Errors / conditions: {{condition names, slots and when they are signalled}}.
+- Contracts (check-type / conditions / CLOS): {{exposed classes, generic functions and symbols}}.
 
 ---
 
@@ -75,22 +68,23 @@ Namespace: `{{TOP_NS}}.{{name}}.ifc`
 
 ### 4.1 `bases/{{name}}` (Batch {{N}})
 - Routes / entry points: {{list}}.
-- Wiring: which component `ifc` functions each entry point calls.
+- Wiring: which component `ifc` functions each entry point calls. Bases have no `ifc` package.
 
 ### 4.2 `projects/{{name}}`
-- Bricks bundled: {{list}}. Runs as: `java -jar target/{{name}}/{{PROJECT_NAME}}.jar -m {{main-ns}}`.
+- Bricks bundled: {{list}}.
+- Binary: `projects/{{name}}/bin/{{binary}}`, built by `asdf:make` on SBCL (`scripts/gate.sh --release`); entry point `{{top_ns}}.{{base}}.core:main`.
 - Configuration (environment variables): {{name — meaning — default}}.
 
 ---
 
 ## 5. UI/UX Design System (if any)
 
-- `:root` tokens: {{colors, radii, borders, shadows, fonts}}.
+- Design tokens in `bases/{{web}}/static/css/style.css` (`:root` custom properties): {{colors, radii, borders, shadows, fonts}}. Plain JS/HTML/CSS, no build step.
 - Screen budget and wireframes: {{ASCII wireframes per screen at the target phone size}}.
 
 ---
 
 ## 6. Operations
 
-- Hosting: {{where and how; see extras/deploy-ec2 in the template for one option}}.
+- Hosting: {{where and how; see extras/deploy-ec2 in the template for one option (adapt it to run the project binary)}}.
 - Data that must survive restarts and how it is backed up: {{...}}.

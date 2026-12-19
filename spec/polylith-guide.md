@@ -1,6 +1,6 @@
-# Polylith Guide for Clojure + ClojureScript (`{{TOP_NS}}` Workspace)
+# Polylith Guide for Common Lisp (`{{top_ns}}` Workspace)
 
-The Polylith conventions this workspace follows (from `polylith/clj-poly` practice, including ClojureScript).
+The Polylith conventions this workspace follows, on SBCL and ECL with ASDF, Qlot and FiveAM.
 
 ---
 
@@ -8,49 +8,61 @@ The Polylith conventions this workspace follows (from `polylith/clj-poly` practi
 
 ```text
 {{PROJECT_NAME}}/
-├── workspace.edn              ; Polylith metadata (:top-namespace "{{TOP_NS}}", :interface-ns "ifc", :dialects ["clj" "cljs"])
-├── deps.edn                   ; Root development workspace (:dev, :test, :nrepl, :poly, :build, :lint, :fmt, :cljs aliases)
-├── build.clj                  ; tools.build uberjar for a project (clojure -T:build uber)
-├── package.json               ; NPM deps + shadow-cljs scripts (only if the workspace has ClojureScript)
-├── shadow-cljs.edn            ; Reads source paths from deps.edn (:deps {:aliases [:dev :cljs :test]}); output -> bases/api-server/resources/public/js
-├── .clj-kondo/config.edn      ; Lint rules; library configs are imported into .clj-kondo/imports
-├── .cljfmt.edn                ; Formatting rules (checked by the gate)
-├── .github/workflows/ci.yml   ; Runs scripts/gate.sh --release on every push
-├── scripts/gate.sh            ; The Clean-Room Pre-Commit Gate (one command)
-├── development/
-│   ├── src/dev.clj            ; REPL lifecycle: ordered parts [key start-fn stop-fn]; (start!) (stop!) (restart!) (status)
-│   └── test/                  ; Workspace-level tests (e2e helpers, dev smoke)
-├── components/                ; Reusable single-responsibility building blocks
-│   └── <name>/                ; deps.edn, src/{{TOP_NS_PATH}}/<name>/{ifc,core}.clj[cs], test/...
-├── bases/                     ; Thin entry points (HTTP/WebSocket server, SPA, CLI)
-│   └── <name>/
-└── projects/                  ; Deployable artifacts (one deps.edn each)
-    └── server/
+├── workspace.sexp                ; Polylith metadata (:top-package "{{top_ns}}", :interface "ifc", :lisps ("sbcl" "ecl"), :projects ("hello-cli"))
+├── qlfile                       ; Quicklisp projects every brick may use (fiveam, slime)
+├── qlfile.lock                  ; Pinned versions: commit it; `qlot install` fetches into .qlot/
+├── .lisp-versions               ; SBCL and ECL versions CI installs and the gate checks
+├── .gitignore                   ; .qlot/, *.fasl, *.fas, target/, .swank-port, .swank-pid, projects/*/bin/, data/, scripts/agents.conf
+├── .github/workflows/ci.yml     ; Runs scripts/gate.sh --release on every push
+├── scripts/
+│   ├── check.sh                 ; Red -> Green loop for one system (SBCL, or --lisp ecl)
+│   ├── expand.sh                ; Print a macro call's expansion
+│   ├── gate.sh                  ; Clean-Room Pre-Commit Gate
+│   ├── lisp.sh                  ; Run one form in a fresh Lisp with .qlot/ and every brick registered
+│   ├── poly                     ; check | info | map [brick] | test [:all] [--lisp ecl]
+│   ├── repl.sh                  ; Swank server for editors (agents do not need it)
+│   ├── notify.sh                ; Tell the person at the keyboard that an agent finished or needs them
+│   ├── review-pack.sh           ; The one file a reviewer starts from
+│   ├── run-batches.sh           ; Run executors and reviewers unattended
+│   ├── agent.sh                 ; Map a tier to a headless agent CLI (scripts/agents.conf)
+│   ├── init.sh                  ; Fill the template placeholders in a new project
+│   ├── browser/cdp.mjs          ; Headless Chromium driver (web bases only)
+│   └── lisp/                    ; workspace bootstrap and the poly tool
+├── development/                 ; The development project: every brick in one image
+│   ├── {{top_ns}}.development.asd ; :depends-on every brick (fakes for external services) + src/dev.lisp
+│   ├── src/dev.lisp             ; REPL lifecycle: (start) (stop) (status) (reload)
+│   └── test/dev-test.lisp
+├── components/                  ; Reusable single-responsibility bricks
+│   └── hello/                   ; Reference example: .asd, src/core.lisp, src/ifc.lisp, test/ifc-test.lisp
+├── bases/                       ; Thin entry points (CLI, HTTP server, ...); no ifc package
+│   └── hello-cli/
+├── projects/                    ; Deployable artifacts: each .asd builds one binary
+│   └── hello-cli/
+├── docs/                        ; PRD template and the real-browser checklist (web bases only)
+└── extras/deploy-ec2/           ; Optional deploy kit
 ```
+
+Every script starts a fresh Lisp through `scripts/lisp.sh`, loads `.qlot/setup.lisp` itself and registers only this workspace's bricks (`.asd` files under `components/`, `bases/`, `development/`, `projects/`). No init files (`~/.sbclrc`, `~/.eclrc`) or global source registries (`~/quicklisp`, `~/common-lisp`) are read, so the result does not depend on the machine's Lisp setup.
 
 ---
 
-## 2. Why `:interface-ns "ifc"` and `:dialects ["clj" "cljs"]`?
+## 2. `workspace.sexp`, `ifc`, and Lowercase System Names
 
-1. **`:interface-ns "ifc"`**: `interface` is a reserved word in JavaScript. A ClojureScript namespace `{{TOP_NS}}.x.interface` compiles to a JS property named `interface` and breaks the Closure Compiler. `ifc` works across `.clj`, `.cljc` and `.cljs`.
-2. **`:dialects ["clj" "cljs"]`**: by default `clj-poly` only scans `.clj`/`.cljc`. Declaring both makes `poly check` and `poly info` also parse `.cljs` bricks and enforce dependency rules across the full stack.
+Reference `workspace.sexp`:
 
-**Dotted top namespaces** (e.g. `com.acme`) work too: namespaces read `com.acme.<brick>.ifc`, the source path is `src/com/acme/<brick>/ifc.cljc` (each dot becomes a folder), and brick lib names in `deps.edn` are `com.acme/<brick>`.
-
-### Reference `workspace.edn`
-```clojure
-{:top-namespace "{{TOP_NS}}"
- :interface-ns "ifc"
- :default-profile-name "default"
- :dialects ["clj" "cljs"]
- :compact-views #{}
- :vcs {:name "git"
-       :auto-add false}
- :tag-patterns {:stable "stable-*"
-                :release "v[0-9]*"}
- :projects {"development" {:alias "dev"}
-            "server" {:alias "server"}}}
+```lisp
+(:top-package "{{top_ns}}"
+ :interface "ifc"
+ :lisps ("sbcl" "ecl")
+ :tag-patterns (:stable "stable-*" :release "v[0-9]*")
+ :projects ("hello-cli"))
 ```
+
+- **`:top-package`** is the prefix every ASDF system name and package carries: system `{{top_ns}}.<brick>`, packages `{{top_ns}}.<brick>.core`, `{{top_ns}}.<brick>.ifc` and `{{top_ns}}.<brick>.ifc-test`.
+- **`:interface "ifc"`** names each component's public API package. `src/ifc.lisp` holds only a `defpackage` that imports symbols from core and exports them; there are no wrapper functions, so classes and generic functions are the same symbols in every brick and CLOS methods dispatch across brick boundaries.
+- **`:lisps ("sbcl" "ecl")`** lists the implementations every brick must compile and pass its tests on; `.lisp-versions` pins the versions.
+- **System names are lowercase and carry the top package** (`{{top_ns}}.hello`); Quicklisp lowercases names. An `.asd` file is named after the primary system it defines: `components/hello/{{top_ns}}.hello.asd` defines `{{top_ns}}.hello` and `{{top_ns}}.hello/test`.
+- **Dotted top packages** (`com.acme`) work too: systems read `com.acme.<brick>`, packages `com.acme.<brick>.ifc`, and `.asd` files `com.acme.<brick>.asd`.
 
 ---
 
@@ -58,128 +70,238 @@ The Polylith conventions this workspace follows (from `polylith/clj-poly` practi
 
 ```text
 components/<name>/
-├── deps.edn
-├── src/{{TOP_NS_PATH}}/<name>/
-│   ├── ifc.cljc       ; Public interface ONLY (thin delegation + docstrings)
-│   └── core.cljc      ; Internal implementation (private to this component)
-└── test/{{TOP_NS_PATH}}/<name>/
-    └── ifc_test.cljc  ; Unit tests exercising {{TOP_NS}}.<name>.ifc
+├── {{top_ns}}.<name>.asd       ; system {{top_ns}}.<name> and its test system {{top_ns}}.<name>/test
+├── src/
+│   ├── core.lisp               ; package {{top_ns}}.<name>.core — implementation (private to the brick)
+│   └── ifc.lisp                ; package {{top_ns}}.<name>.ifc — public API, only re-exports core symbols
+└── test/
+    └── ifc-test.lisp           ; package {{top_ns}}.<name>.ifc-test — FiveAM suite :{{top_ns}}.<name>
 ```
 
-### Component `deps.edn` Pattern
-```clojure
-{:paths ["src"]          ; add "resources" only if the brick has a resources/ dir
- :deps {}
- :aliases {:test {:extra-paths ["test"]
-                  :extra-deps {}}}}
+The `hello` component is the reference example to copy.
+
+`components/hello/{{top_ns}}.hello.asd`:
+
+```lisp
+;;;; Reference component: copy this layout for every new component.
+;;;; src/core.lisp holds the code; src/ifc.lisp is only the defpackage that
+;;;; re-exports the public symbols. Other bricks use {{top_ns}}.hello.ifc only.
+
+(defsystem "{{top_ns}}.hello"
+  :description "Greets a person by name."
+  :pathname "src/"
+  :serial t
+  :components ((:file "core")
+               (:file "ifc"))
+  :in-order-to ((test-op (test-op "{{top_ns}}.hello/test"))))
+
+(defsystem "{{top_ns}}.hello/test"
+  :description "Tests of the public API of {{top_ns}}.hello."
+  :depends-on ("{{top_ns}}.hello" "fiveam")
+  :pathname "test/"
+  :components ((:file "ifc-test"))
+  :perform (test-op (o c) (uiop:symbol-call :fiveam :run! :{{top_ns}}.hello)))
 ```
 
-### Thin Interface (`ifc`) Delegation Pattern
-**Good**:
-```clojure
-(ns {{TOP_NS}}.example.ifc
-  (:require [{{TOP_NS}}.example.core :as core]))
+`components/hello/src/core.lisp`:
 
-(defn plan-limits
-  "Returns the limit map {:max-users :max-items} for `tier` (:free or :premium)."
-  [tier]
-  (core/plan-limits tier))
+```lisp
+(defpackage #:{{top_ns}}.hello.core
+  (:use #:cl)
+  (:documentation "Implementation of the hello component. Other bricks never use
+this package: they use {{top_ns}}.hello.ifc."))
+
+(in-package #:{{top_ns}}.hello.core)
+
+(defparameter *blank* '(#\Space #\Tab #\Newline #\Return #\Page)
+  "Characters trimmed from both ends of a name.")
+
+(defun greet (name)
+  "Return \"Hello, NAME!\" for NAME (a string or NIL), trimmed of surrounding
+whitespace; a NIL or blank NAME greets the world. Signals TYPE-ERROR for any
+other NAME."
+  (check-type name (or null string))
+  (let ((trimmed (and name (string-trim *blank* name))))
+    (format nil "Hello, ~a!"
+            (if (or (null trimmed) (string= trimmed "")) "world" trimmed))))
 ```
 
-**Forbidden**:
-- Implementation logic inside `ifc`.
-- Requiring `{{TOP_NS}}.example.core` from another brick (breaks encapsulation; `poly check` fails).
+`components/hello/src/ifc.lisp`:
+
+```lisp
+(defpackage #:{{top_ns}}.hello.ifc
+  (:use)
+  (:documentation "Public API of the hello component: the only package other
+bricks may use. It holds no code; it re-exports symbols defined in core.")
+  (:import-from #:{{top_ns}}.hello.core
+                #:greet)
+  (:export #:greet))
+```
+
+`components/hello/test/ifc-test.lisp`:
+
+```lisp
+(defpackage #:{{top_ns}}.hello.ifc-test
+  (:use #:cl #:fiveam)
+  (:local-nicknames (#:hello #:{{top_ns}}.hello.ifc)))
+
+(in-package #:{{top_ns}}.hello.ifc-test)
+
+(def-suite :{{top_ns}}.hello :description "Public API of the hello component.")
+(in-suite :{{top_ns}}.hello)
+
+(test greet-names-the-person
+  (is (string= "Hello, Ada!" (hello:greet "Ada"))))
+
+(test greet-trims-surrounding-whitespace
+  (is (string= "Hello, Ada!" (hello:greet (format nil " Ada~c " #\Tab)))))
+
+(test greet-falls-back-to-world
+  (is (string= "Hello, world!" (hello:greet nil)))
+  (is (string= "Hello, world!" (hello:greet "")))
+  (is (string= "Hello, world!" (hello:greet "   "))))
+
+(test greet-rejects-non-strings
+  (signals type-error (hello:greet 42)))
+```
+
+**Good** `ifc.lisp`: only `defpackage`, with `:use` empty and `:import-from` core, and `:export` of the public symbols. **Forbidden**: implementation logic in `ifc.lisp`; wrapper functions that forward to core (they break CLOS generic-function and class identity across bricks); any other brick using `{{top_ns}}.<name>.core` or the `::` reader syntax.
 
 ---
 
-## 4. Wiring Bricks in Root `deps.edn` & `projects/<name>/deps.edn`
+## 4. Wiring Bricks: ASDF Systems, Bases, Projects, Development, Libraries
 
-In root `deps.edn`:
-- A library a brick uses goes in **that brick's own `deps.edn`**; root `deps.edn` and every project get it transitively through the brick's `:local/root`. Only tooling and development-only libraries go directly under `:dev`.
-- Put every brick's `:local/root` under `:aliases -> :dev -> :extra-deps`:
-  ```clojure
-  {{TOP_NS}}/example    {:local/root "components/example"}
-  {{TOP_NS}}/api-server {:local/root "bases/api-server"}
-  ```
-- Under `:aliases -> :test -> :extra-paths`, list `"development/test"` and every brick's `"components/<name>/test"` / `"bases/<name>/test"` so both `poly test` and the live nREPL see the tests.
-- `shadow-cljs.edn` uses `{:deps {:aliases [:dev :cljs :test]} ...}` so shadow-cljs inherits every source and test path from `deps.edn`.
+### Component and test systems
+Each brick's `.asd` declares its primary system and its `<system>/test` system as above. External libraries go in `:depends-on` by ASDF system name; test-only libraries (such as `fiveam`) go only in the test system. A brick that calls another component lists that component's system in `:depends-on` and uses its `.ifc` package in code, e.g. `(:local-nicknames (#:hello #:{{top_ns}}.hello.ifc))`.
 
-**Where the browser app lives (convention)**: the SPA's code is the `web-app` base; the server is the `api-server` base. Everything the browser downloads sits in `bases/api-server/resources/public/`: `index.html`, `css/style.css`, and the shadow-cljs output `js/` (gitignored, built by `npx shadow-cljs release app` before the uberjar). The server project bundles `api-server`, which serves `public/` from the classpath; `web-app` is NOT in the server project.
+### Bases
+A base is a thin entry point (CLI, HTTP server) that wires transport to component `ifc` packages. Bases have no `ifc` package: nothing depends on a base. `bases/hello-cli/{{top_ns}}.hello-cli.asd`:
 
-In `projects/<name>/deps.edn`: list only the bricks that artifact needs, as `:local/root "../../components/<name>"`. Paths resolve relative to the project dir, which is why `build.clj` wraps `create-basis` in `b/with-project-root`.
+```lisp
+;;;; Reference base: a thin entry point that wires a transport (here the command
+;;;; line) to component ifc packages. Bases have no ifc: nothing depends on a base.
 
-**After any `deps.edn` change, restart the nREPL** (AGENTS.md 3.1 Classpath Refresh Rule).
+(defsystem "{{top_ns}}.hello-cli"
+  :description "Command-line entry point: prints a greeting."
+  :depends-on ("{{top_ns}}.hello")
+  :pathname "src/"
+  :components ((:file "core"))
+  :in-order-to ((test-op (test-op "{{top_ns}}.hello-cli/test"))))
+
+(defsystem "{{top_ns}}.hello-cli/test"
+  :description "Tests of the hello-cli base."
+  :depends-on ("{{top_ns}}.hello-cli" "fiveam")
+  :pathname "test/"
+  :components ((:file "core-test"))
+  :perform (test-op (o c) (uiop:symbol-call :fiveam :run! :{{top_ns}}.hello-cli)))
+```
+
+Its code (`bases/hello-cli/src/core.lisp`) exports `run` and `main` and calls only `hello:greet` through the `{{top_ns}}.hello.ifc` package. `main` calls `(uiop:quit (run (uiop:command-line-arguments)))`.
+
+### Projects
+A project builds one deployable binary from a base and the components it ships. `projects/hello-cli/{{top_ns}}.projects.hello-cli.asd`:
+
+```lisp
+;;;; Deployable project: a base plus the components it needs, built into one
+;;;; binary by `scripts/gate.sh --release` (asdf:make, on SBCL).
+;;;; Add a component's live implementation here; development/ uses the fakes.
+
+(defsystem "{{top_ns}}.projects.hello-cli"
+  :description "The hello-cli binary."
+  :depends-on ("{{top_ns}}.hello-cli")
+  :build-operation "program-op"
+  :build-pathname "bin/hello-cli"
+  :entry-point "{{top_ns}}.hello-cli.core:main")
+```
+
+List only the bricks the artifact needs (and the live implementation, never the fake, for external services). `scripts/gate.sh --release` (or `scripts/lisp.sh sbcl '(ws:build "{{top_ns}}.projects.hello-cli")'`) runs `asdf:make` on SBCL and writes `projects/<p>/bin/<binary>`. SBCL-only; ECL is for compiling and testing bricks. A brick missing from the project's `:depends-on` passes in development but fails in the built binary: build it and smoke-run it.
+
+### Development project
+`development/{{top_ns}}.development.asd` depends on every brick and on `development/test`; its `src/dev.lisp` is loaded as package `{{top_ns}}.dev`. Add each new brick to `:depends-on`; for an external service depend on its fake system, never the live one. A brick left out is not loaded by `(dev:reload)` or the workspace tests.
+
+### Libraries (Qlot)
+External libraries are pinned with Qlot: `qlfile` lists Quicklisp projects, `qlfile.lock` pins their exact versions, and `qlot install` fetches them into `.qlot/`. Add a library to `qlfile` (not to a brick), run `qlot install`, commit both files, and list the ASDF system name it provides in the brick's `.asd` `:depends-on`. The skeleton pins `fiveam` (tests) and `slime` (Swank for `scripts/repl.sh`). Scripts load `.qlot/setup.lisp` themselves; nothing from `~/quicklisp` or `~/common-lisp` is used.
 
 ---
 
-## 5. Essential `poly` CLI Commands
+## 5. Commands
 
 | Command | Purpose |
 |---|---|
-| `scripts/gate.sh [--release]` | The whole gate: everything below that applies, plus lint, format and ClojureScript checks. |
-| `clojure -M:poly check` | Validates structure, `ifc` usage, missing deps and cycles. Must exit 0 for every batch. |
-| `clojure -M:poly info` | Table of bases, components, projects and change status. |
-| `clojure -M:poly deps` | Component-to-component dependency matrix. |
-| `clojure -M:poly libs` | Library versions across bricks and projects. |
-| `clojure -M:poly test :all :dev` | All JVM and `.cljc` tests, including the development project (where `.cljc` models of `.cljs`-only bricks are tested). Plain `poly test` runs only what changed since the last stable tag. |
-| `clojure -M:poly test :all :dev brick:a:b` | Only the named bricks. |
+| `scripts/check.sh <system> [--lisp ecl]` | The Red -> Green loop for one system in a fresh image: loads its dependencies quietly, compiles the system and `<system>/test` from source with every warning and style-warning as a failure, and runs the FiveAM suite `:<system>`. Prints at most 30 problem lines and a summary; full log in `target/check/<system>.log`. Exit 0 only when all passes. The printed `FAIL ...` lines are the Red evidence to record. |
+| `scripts/expand.sh <system> '<form>' [--package <pkg>] [--all] [--lisp ecl]` | Prints the macro expansion of FORM, read with `*read-eval*` off in PKG (default `<system>.core`; test packages work too). `--all` gives full `macroexpand` instead of `macroexpand-1`. Gensyms print as `#:G123` (shared as `#1=#:G123 ... #1#`), so compare shapes, not names. |
+| `scripts/repl.sh start\|port\|stop\|restart` | A Swank server with the development system loaded, for people in an editor (SLIME, SLY, Lem). Free port on 127.0.0.1 written to `.swank-port`, PID in `.swank-pid`; SBCL only. Agents do not need it: they use `scripts/check.sh`. |
+| `scripts/poly check` | Validates workspace structure: brick boundaries (other bricks' `.ifc` packages only), no component depends on a base, no dependency cycles, every component `src/ifc.lisp` is one `defpackage`, and system names are lowercase under the top package and match their `.asd` file name. Must exit 0 for every batch. |
+| `scripts/poly info` | Table of components, bases, projects and change status. |
+| `scripts/poly map [brick]` | Prints every component's `ifc` exports with lambda lists and docstrings, without opening the brick's files. |
+| `scripts/poly test [:all] [--lisp ecl]` | Runs `check.sh` on the affected systems: bricks changed since the latest `stable-*` tag plus their dependents (all systems if there is no tag or with `:all`). Default SBCL; `--lisp ecl` runs ECL. |
+| `scripts/gate.sh [--release\|--fix-format]` | The Clean-Room Pre-Commit Gate: `.lisp-versions` check, `poly check`, `check.sh ws.poly`, `poly test :all` on SBCL and ECL, `sblint` (when on PATH), `clfmt` format check (when on PATH), `node --check` on `bases/*/static/**/*.js` (when present), and with `--release` builds every project's binary with SBCL. Logs in `target/gate/`, one line per step in `target/gate/summary.txt`. `--fix-format` runs `clfmt -i` on source files and exits. |
+| `scripts/lisp.sh <sbcl\|ecl> '<form>'` | Runs one Lisp form in a fresh image with the pinned libraries and every brick registered; reads no init files. Exit 0 when the form returns, 1 when it signals an error. |
+| `scripts/notify.sh "<title>" "<message>" [low\|normal\|critical]` | Tells the person at the keyboard an agent finished or needs them (desktop, terminal bell, optional phone push); never fails or blocks. |
+| `scripts/review-pack.sh <N> [--spec <dir>] [--prefix <word>]` | Writes `target/review/<prefix>-<N>.md`: the task's Contract, Handoff and Review, the diff since before `feat(<prefix>-N)`, the gate summary and `AGENTS.md` Section 7. |
+| `scripts/run-batches.sh <first> [<last>] [--spec <dir>] [--prefix <word>]` | Runs each batch's executor then reviewer unattended via `scripts/agent.sh`, verifies commits, checkboxes and tags, retries/escalates, stops leftover processes and notifies. |
+| `scripts/agent.sh "<tier>" "<prompt>"` | Looks up the tier's agent and model in `scripts/agents.conf` (or `$AGENTS_CONF`) and runs it; `self` means the session itself runs the step. |
+| `scripts/init.sh <project-name> <top-namespace>` | Fills `{{PROJECT_NAME}}`, `{{TOP_NS}}`, `{{top_ns}}` and `{{TOP_NS_PATH}}` everywhere except `README.md` and itself, renames files carrying `{{top_ns}}`, creates gitignored `scripts/agents.conf`, and lists remaining placeholders. Safe to re-run. |
 
 ---
 
-## 6. The Development Lifecycle (`development/src/dev.clj`)
+## 6. The Development Lifecycle (`development/src/dev.lisp`)
 
-The REPL system is an ordered vector of parts, `[key start-fn stop-fn]`. `start-fn` gets the config map (defaults from `default-config`, overridden by `(dev/start! {...})`) and returns the running value; `stop-fn` gets that value back. Parts start in order and stop in reverse, and a part that fails to start rolls back the ones already started, so the REPL never holds a half-started system.
+`{{top_ns}}.dev` is an ordered list of parts, each `(key start-fn stop-fn)`. `start-fn` receives the config plist and returns the running value (a server, a store, a scheduler); `stop-fn` receives that value.
 
-Wire a base when it exists, e.g. the HTTP server:
-```clojure
-(ns dev
-  (:require [{{TOP_NS}}.api-server.core :as api]))   ; bases may be required from development
-(def parts
-  [[:store (fn [cfg] ({{TOP_NS}}.store.ifc/open (:data-dir cfg))) {{TOP_NS}}.store.ifc/close!]
-   [:http  (fn [cfg] (api/start! (assoc cfg :store (running :store)))) api/stop!]])
-```
-then `(dev/start!)`, `(dev/running :http)`, `(dev/restart!)`. Tests pass their own `:parts` (see `development/test/dev_test.clj`). If the system grows past a handful of parts with real dependency graphs, switching to Integrant is reasonable; record that choice in `spec/plan.md`.
+- `*parts*` — the parts used when `start` is not given `:parts`; empty until a base exists. Wire a base when you add one:
+  ```lisp
+  (setf dev:*parts*
+        (list (list :store (lambda (config) (store:open (getf config :data-dir)))
+                           (lambda (value) (store:close value)))
+              (list :http  (lambda (config) (http:start (getf config :port)))
+                           (lambda (value) (http:stop value)))))
+  ```
+- `(dev:start &rest options &key parts &allow-other-keys)` — stops any running system, then starts the parts in order. Options override `(dev:default-config)` (`:port` from `$PORT`, else 3000) in the config plist. If a part fails to start, the ones already started are stopped and the error is re-signalled, so the image never holds a half-started system. Returns `(dev:status)`.
+- `(dev:stop)` — stops the parts in reverse order; a failing stop is reported and the remaining parts still stop; idempotent. Returns `(dev:status)`.
+- `(dev:status)` — `(:running bool :parts (key ...) :config plist)`.
+- `(dev:reload)` — recompiles and loads what changed in the development project (`asdf:load-system "{{top_ns}}.development"`).
 
----
-
-## 7. Swapping Implementations with Profiles (fakes for integrations)
-
-Polylith lets two components implement the **same interface** (same `{{TOP_NS}}.<interface>.ifc` namespace, different component directories), and a **profile** picks one for the development project. Use it whenever a batch depends on something you may not have yet (payment provider, email, third-party API):
-
-```text
-components/payment-fake/src/{{TOP_NS_PATH}}/payment/ifc.clj   ; deterministic, no network
-components/payment-live/src/{{TOP_NS_PATH}}/payment/ifc.clj   ; the real provider
-```
-```clojure
-;; root deps.edn: profile aliases start with +. Do NOT list these bricks under :dev.
-:+default {:extra-deps {{{TOP_NS}}/payment-fake {:local/root "components/payment-fake"}}
-           :extra-paths ["components/payment-fake/test"]}
-:+live    {:extra-deps {{{TOP_NS}}/payment-live {:local/root "components/payment-live"}}
-           :extra-paths ["components/payment-live/test"]}
-```
-- `workspace.edn` already has `:default-profile-name "default"`, so `poly check` / `poly test` use `+default` automatically; `clojure -M:poly test :all :dev +live` tests the real one.
-- Start the nREPL with the profile too: `clojure -M:dev:test:+default:nrepl`.
-- Each deployable project (`projects/server/deps.edn`) names the implementation it ships, normally the live one.
-- Both implementations must keep identical `ifc` functions and arities; `poly check` reports a mismatch.
+Tests pass their own `:parts`, e.g. `(dev:start :port 1234 :parts (recording-parts log))` (see `development/test/dev-test.lisp`), and clean up with `unwind-protect`.
 
 ---
 
-## 8. Optional: Data Contracts with Malli
+## 7. Fake vs Live Systems (external services)
 
-If `spec/plan.md` 2.2 lists `metosin/malli`, contracts are data as well as prose:
-- Each component keeps its schemas in an internal `{{TOP_NS}}.<name>.schema` namespace and exposes the ones callers need through `ifc` (`(def Item schema/Item)`), so other bricks never require `schema` directly.
-- `ifc` tests validate what the public functions return (`(is (m/validate ifc/Item (ifc/add-item ...)))`) and use `malli.generator` to throw many generated inputs at pure functions.
-- Bases validate untrusted input with `m/validate` / `m/explain` at the edge and turn errors into the plan's error keys; never let a raw explanation reach users.
-- In the dev REPL, `malli.dev/start!` instruments functions that carry `:malli/schema` metadata, catching contract drift between bricks during TDD.
+Every external service (payments, email, a third-party API) sits behind a component interface, so batches build and test without credentials.
 
-Without Malli, keep the contracts precise in `spec/plan.md` and test them in each `ifc_test`.
+- **Fake system** — deterministic, no network; `development/{{top_ns}}.development.asd` depends on it. Give it a system name `<service>-fake` (e.g. `{{top_ns}}.payment-fake`) in the service component's `{{top_ns}}.payment-fake.asd` (file name matches system name).
+- **Live system** — the real provider (`{{top_ns}}.payment` in `{{top_ns}}.payment.asd`); only deployable projects (`projects/<p>/{{top_ns}}.projects.<p>.asd`) depend on it.
+- **One interface** — both systems load the same `src/ifc.lisp` (package `{{top_ns}}.payment.ifc`) with identical exports, lambda lists and docstrings, implemented over the same package `{{top_ns}}.payment.core` (the fake's file replaces the live core file for that system). Never load both implementations in one image.
+- **Callers** — bricks call only the `{{top_ns}}.payment.ifc` package (usually through `:local-nicknames`), never `.core`, so the base and domain code are identical against fake or live. Keep a test system and suite for each system; `poly check` does not compare the two interfaces for you.
+- A brick that needs the implementation lists the implementation system it runs with in its `.asd` `:depends-on`: the fake in development, the live one in a deployable project.
+
+---
+
+## 8. Contracts with `check-type`, Conditions and CLOS
+
+Keep the public contract in the code, its docstrings and its tests:
+
+- Validate at the edge with `(check-type arg (or null string))` for types and explicit checks for values, ranges and limits; signal your own conditions (defined with `define-condition`, with slots and `:report`) when a caller can recover or needs a specific error. Tests assert them with `(signals type-error ...)` / `(signals your-condition ...)`.
+- Use CLOS where behaviour varies or identity matters: define classes and generic functions in `{{top_ns}}.<brick>.core` and re-export their symbols from `ifc.lisp`. Never put forwarding wrappers in `ifc.lisp`; methods in other bricks dispatch on the same generic function and classes because the symbols are imported, not copied.
+- Export only what callers need from `ifc.lisp`; keep helpers internal to `core`. Document every exported symbol: `scripts/poly map` reads docstrings and lambda lists, and other bricks rely on that summary.
+- Write tests with FiveAM against `{{top_ns}}.<brick>.ifc` only (`:local-nicknames`), covering nil, empty, wrong type, limits and every condition the contract signals. Never test a brick by requiring another brick's internal package.
+- `spec/plan.md` Section 3 states each brick's exported symbols, lambda lists, return shapes, edge cases and conditions; the task file's Contract quotes it.
 
 ---
 
 ## 9. Common Pitfalls
 
-- **The first `.cljs` file under `bases/` turns on ClojureScript compilation in the gate**, which needs the `:app` build's `:init-fn` (`{{TOP_NS}}.web-app.core/init!`) to exist. Batch 1 creates that stub; never add browser code before it exists.
+- **`::` leaks internals.** `(pkg::sym)` reaches a non-exported symbol. Other bricks may use only exported `ifc` symbols (`pkg:sym` or a `:local-nicknames` nickname); `poly check` flags uses of another brick's `.core` or other internal packages.
+- **Uppercase or mismatched system names.** Quicklisp and ASDF lowercase system names. Write `{{top_ns}}.hello` in lowercase everywhere (`.asd` file name, `:depends-on`, `scripts/check.sh`, `scripts/poly`), and make the `.asd` file name match its primary system name; `poly check` rejects system names outside the top package or in a differently named file.
+- **Forgetting the brick in `development/{{top_ns}}.development.asd`.** New components must be added to its `:depends-on` (the fake system for external services); otherwise `(dev:reload)` and workspace tests never load them. Likewise, a brick missing from a project's `.asd` works in development but fails in the built binary — build and run the binary.
+- **Extra forms in `ifc.lisp`.** `poly check` requires `src/ifc.lisp` to contain exactly one `(defpackage ...)`. Wrapper functions or helpers belong in `core.lisp`.
+- **Unlisted libraries.** Scripts use only `.qlot/setup.lisp`; a library used by a brick must be added to `qlfile`, installed with `qlot install`, and committed with `qlfile.lock`. Add its ASDF system name to the brick's `:depends-on`.
+- **SBCL-only code.** ECL does not report undefined functions at compile time; tests must pass on both `scripts/check.sh <system>` and `scripts/check.sh <system> --lisp ecl`. Guard implementation packages (`sb-*`, `ext:`) with `#+sbcl` / `#+ecl` or use a portable library.
+- **Committed build output and leftover processes.** Never commit `target/`, `.qlot/`, `projects/*/bin/`, `*.fasl` or data files. Stop any Swank server, web server or browser you started, by PID or its unique path (`scripts/repl.sh stop`), never by a generic pattern.
 
-- **Advanced compilation renames JS properties** you access on untyped objects. Add `^js` hints on interop locals (e.g. `(when-let [^js session (.-audioSession js/navigator)] ...)`) and grep the release bundle for the property name when in doubt.
-- **`.cljs`-only bricks** cannot be tested on the JVM: keep their pure logic in a `.cljc` model namespace (tested by `poly test` via the development project) and test the engine with `npm run test:cljs` against fakes of the browser API.
-- **A brick missing from a project's `deps.edn`** passes in the dev REPL but fails in the built artifact: build and smoke-run the jar (`clojure -T:build uber`, then `java -jar ...`).
+---
+
+## 10. Optional: Web Bases
+
+Web is optional and has no build step. When the project has a browser UI, its files are plain JS/HTML/CSS in `bases/<web>/static/` (no bundler, no compiler): design tokens in `bases/<web>/static/css/style.css` `:root` custom properties, pages and scripts next to it. The gate runs `node --check` on `bases/*/static/**/*.js` when any exist. Follow `AGENTS.md` Section 6 and `docs/browser-testing.md` (headless Chromium over CDP) for layout and interaction checks on the release build.

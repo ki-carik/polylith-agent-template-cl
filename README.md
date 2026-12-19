@@ -1,30 +1,33 @@
 # Polylith + Agents Workflow Template
 
-A starting kit for Clojure / ClojureScript **Polylith** projects built by AI coding agents in small, reviewed batches: a planner writes the spec, a cheaper model executes each batch with live-nREPL TDD, and a stronger model reviews and fixes it before the next batch starts.
+A starting kit for Common Lisp **Polylith** projects built by AI coding agents in small, reviewed batches: a planner writes the spec, a cheaper model executes each batch test-first with `scripts/check.sh`, and a stronger model reviews and fixes it before the next batch starts.
 
 ## What is inside
 
 | Path | What it is |
 |---|---|
-| `workspace.edn`, `deps.edn`, `development/`, `shadow-cljs.edn`, `package.json` | A working, empty Polylith workspace with pinned versions (Clojure 1.12.8, clj-poly 0.3.33, nREPL 1.8.0, shadow-cljs 3.6.0, clj-kondo, cljfmt, tools.build). `development/src/dev.clj` is a small start/stop lifecycle with tests. Passes the gate as soon as it is committed. |
-| `scripts/nrepl.sh` | `start` / `port` / `restart` / `stop` this workspace's nREPL (port read from `.nrepl-port`, PID kept), so agents never hardcode a port or kill another project's REPL. |
-| `scripts/gate.sh` | The Clean-Room Pre-Commit Gate as one command: `poly check`, `poly test :all :dev`, clj-kondo (library configs imported), cljfmt, and, once there is ClojureScript, shadow compile/release with zero warnings plus `npm run test:cljs`. `--release` also builds every project's jar; `--fix-format` reformats. |
+| `workspace.sexp`, `qlfile`, `qlfile.lock`, `.lisp-versions`, `development/`, `projects/` | A working, empty Polylith workspace on SBCL and ECL with pinned libraries (FiveAM, SLIME/Swank) and the `hello` reference bricks. `development/src/dev.lisp` is a small start/stop lifecycle with tests. Passes the gate as soon as it is committed. |
+| `scripts/check.sh` | The Red -> Green loop for one system in a fresh Lisp (SBCL, or `--lisp ecl`): strict compile with warnings as failures, one line per failure, full log in `target/check/`. |
+| `scripts/poly` | Workspace tool: `check`, `info`, `map [brick]`, `test [:all] [--lisp ecl]` — brick boundaries and structure, public API summary, and tests on SBCL and ECL. |
+| `scripts/gate.sh` | The Clean-Room Pre-Commit Gate as one command: versions, `poly check`, `poly test :all` on SBCL and ECL, lint and format when present, static JS syntax check, and `--release` builds every project's binary; `--fix-format` reformats. |
+| `scripts/expand.sh` | Prints a macro call's expansion before and after writing the macro. |
+| `scripts/lisp.sh` | Runs one form in a fresh Lisp with the libraries from `.qlot/` and every brick registered; no init files are read. |
+| `scripts/repl.sh` | A Swank server with the development system loaded, for editors (`start` / `port` / `stop` / `restart`, free port, PID kept). Agents do not need it: they use `check.sh`. |
+| `scripts/notify.sh`, `scripts/review-pack.sh`, `scripts/run-batches.sh` | Batch-run helpers: desktop/phone notifications, the reviewer's single-file pack, and the unattended execute-then-review loop. |
 | `.github/workflows/ci.yml` | Runs `scripts/gate.sh --release` on every push and pull request. |
-| `.clj-kondo/config.edn`, `.cljfmt.edn` | Lint and format rules the gate enforces. |
-| `CLAUDE.md`, `.gemini/settings.json` | Point agents whose default rules file is not `AGENTS.md` at it (an import, and a `context.fileName` setting). |
-| `AGENTS.md` | Rules every agent reads first: Polylith invariants (`ifc`, both dialects, brick boundaries), live nREPL TDD with dynamic port discovery, the Clean-Room Pre-Commit Gate, the batch loop, and slots for your product/UI invariants. |
-| `spec/polylith-guide.md` | Workspace layout, brick anatomy, `deps.edn` wiring, `poly` commands, the dev lifecycle, profiles for fake/live implementations, optional Malli contracts, common pitfalls. |
-| `spec/plan.md` | Spec skeleton: product summary, workspace deps, one contract section per brick, bases/projects, UI, operations. |
+| `CLAUDE.md`, `.gemini/settings.json`, `.claude/settings.json` | Point agents whose default rules file is not `AGENTS.md` at it (an import, a `context.fileName` setting, and notification hooks). |
+| `AGENTS.md` | Rules every agent reads first: Polylith invariants (`ifc` re-exports, SBCL and ECL, brick boundaries), Red -> Green -> Refactor with `check.sh`, the Clean-Room Pre-Commit Gate, the batch loop, and slots for your product/UI invariants. |
+| `spec/polylith-guide.md` | Workspace layout, brick anatomy with the `hello` files quoted, `.asd` patterns, `poly` commands, the dev lifecycle, fake vs live systems, contracts with `check-type`/conditions/CLOS, common pitfalls. |
+| `spec/plan.md` | Spec skeleton: product summary, workspace libraries and Lisp versions, one contract section per brick, bases/projects, UI, operations. |
 | `spec/batches.md` | Batch tracker, tier guide, a complete Batch 1 (check the workspace and pin the product's libraries), and a copyable template for every later batch. |
 | `.agents/skills/prd-to-plan/` + `docs/prd-template.md` | `prd-to-plan [prd.md]`: digest a PRD into a requirements-traced `spec/plan.md`, the `AGENTS.md` invariants and every batch with its executor and review prompts. On an existing plan it adds only the new or changed parts as new batches. |
 | `.agents/skills/plan-batch/` | `plan-batch <feature>`: plan a change into `spec/plan.md` and add it as the next batch (prompts name real functions; commits `docs(spec): ...`). |
 | `.agents/skills/run-batches/` | `run-batches N [M]`: run each batch's executor then reviewer, verify the commits and checkboxes, retry/escalate, clean up leftover processes. |
 | `scripts/agent.sh` + `scripts/agents.conf.example` | Maps a tier (`lower-/mid-/higher-tier model`) to a headless agent CLI and model; `self` means "the session running `run-batches` does the step itself, in a subagent if it can start one". |
 | `.claude/skills/*` | Symlinks to `.agents/skills/*`, so agents that only scan their own skills folder find the same files. Add one for any other agent that does the same. |
-| `scripts/init.sh` | Fills `{{PROJECT_NAME}}` / `{{TOP_NS}}` everywhere except README.md and itself, and lists the remaining placeholders. Safe to re-run. |
-| `docs/browser-testing.md` + `scripts/browser/cdp.mjs` | Headless Chromium over CDP (no dependencies): phone viewports, trusted taps, layout/clipping checks, console errors, audio level in dBFS, and how to stop the browser reliably. |
-| `build.clj` | `clojure -T:build uber [:project '"name"']` packages `projects/<name>` (default `server`) into one runnable jar, once that project exists. |
-| `extras/deploy-ec2/` | Optional: one small EC2 instance + Caddy HTTPS + SSM deploys, with the one-time AWS setup. |
+| `scripts/init.sh` | Fills `{{PROJECT_NAME}}` / `{{TOP_NS}}` / `{{top_ns}}` everywhere except `README.md` and itself, renames `.asd` files carrying `{{top_ns}}`, creates `scripts/agents.conf`, and lists the remaining placeholders. Safe to re-run. |
+| `docs/browser-testing.md` + `scripts/browser/cdp.mjs` | Headless Chromium over CDP (no dependencies): phone viewports, trusted taps, layout/clipping checks, console errors, audio level in dBFS, and how to stop the browser reliably. Needed only when the project has a web base. |
+| `extras/deploy-ec2/` | Optional: one small EC2 instance + Caddy HTTPS + SSM deploys, with the one-time AWS setup (written for a JVM jar: adapt it to run the project binary). |
 
 ## Using it with any agent
 
@@ -44,83 +47,86 @@ On Windows, clone with symlinks enabled (`git config --global core.symlinks true
 ```bash
 cp -r polylith-agent-template my-project && cd my-project
 rm -rf .git && git init
-scripts/init.sh my-project myns          # project name + top namespace (see below); creates scripts/agents.conf
+scripts/init.sh my-project myns          # project name + top package (see below); creates scripts/agents.conf
 $EDITOR scripts/agents.conf               # map tiers to your agent CLIs (or leave all = self)
 git add -A && git commit -m "chore: start from polylith agent template"
-scripts/gate.sh                           # should pass on the empty workspace
+qlot install                              # fetch the libraries pinned in qlfile.lock into .qlot/
+scripts/gate.sh --release                 # should pass on the empty workspace
 ```
 
-poly reads git history, so commit before the first `scripts/gate.sh`. Delete `shadow-cljs.edn` and `package.json` if the project will have no browser code (Batch 1 does this when the plan says so).
+`poly` reads git history, so commit before the first `scripts/gate.sh`. Web is optional: a browser UI is plain JS/HTML/CSS in `bases/<web>/static/` with no build step, and the gate's JS syntax check plus `docs/browser-testing.md` apply only when such a base exists.
 
 ### Prerequisites
 
 | Tool | Why | Install |
 |---|---|---|
-| JDK 21+ | runs Clojure, shadow-cljs 3 and the server | your OS package manager, or [Adoptium Temurin](https://adoptium.net) |
-| Clojure CLI | deps, REPL, poly, build | [clojure.org/guides/install_clojure](https://clojure.org/guides/install_clojure) |
-| Babashka + bbin | runs the REPL helper tools below | [babashka install](https://github.com/babashka/babashka#installation), then [bbin](https://github.com/babashka/bbin#installation) |
-| `clj-nrepl-eval`, `clj-paren-repair` | agents evaluate code in the live nREPL and repair unbalanced parens ([clojure-mcp-light](https://github.com/bhauman/clojure-mcp-light)) | `bbin install https://github.com/bhauman/clojure-mcp-light.git --tag v0.2.3 --as clj-nrepl-eval --main-opts '["-m" "clojure-mcp-light.nrepl-eval"]'` and the same with `--as clj-paren-repair --main-opts '["-m" "clojure-mcp-light.paren-repair"]'` |
-| `clj-kondo` (optional) | faster lint; without it the gate uses the `:lint` alias | [clj-kondo install](https://github.com/clj-kondo/clj-kondo/blob/master/doc/install.md) |
-| Node 22+ and npm | shadow-cljs and ClojureScript tests | [nodejs.org](https://nodejs.org) or your version manager |
-| Chromium | real-browser checks (`docs/browser-testing.md`) | your OS package manager |
+| Roswell | installs and switches SBCL, ECL and Qlot | [roswell installation](https://github.com/roswell/roswell#installation) |
+| SBCL and ECL at the versions in `.lisp-versions` | compile and test every brick on both | `ros install sbcl-bin/2.6.10`, `ros install ecl/26.5.5`, then `ros use sbcl-bin/2.6.10` (or OS packages at those versions) |
+| Qlot | installs the libraries pinned in `qlfile` / `qlfile.lock` | `ros install qlot` |
+| `clfmt` (optional) | format check in the gate | build the binary from [fosskers/clfmt](https://github.com/fosskers/clfmt) and put it on PATH |
+| `sblint` (optional) | lint step in the gate | install it and put it on PATH |
+| Node 22+ (only with a web base) | `node --check` on static JS files | [nodejs.org](https://nodejs.org) or your version manager |
+| Chromium (only with a web base) | real-browser checks (`docs/browser-testing.md`) | your OS package manager |
 | `shellcheck`, AWS CLI (optional) | editing scripts; `extras/deploy-ec2` | OS package manager; [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) |
 
-Check: `clojure --version`, `clj-nrepl-eval --help`, `node --version`.
+Check: `sbcl --version`, `ecl --version`, `qlot --version`.
 
-### Project name vs top namespace
+### Project name vs top package
 
 `scripts/init.sh <project-name> <top-namespace>` takes two different names:
 
-- **`<top-namespace>`** is the Clojure prefix of all your code: every brick's namespace and source folder starts with it, and it is the `:top-namespace` in `workspace.edn`. You type it in every `ns` form, so keep it short: the product or company name (`acme`), or a dotted name (`com.acme`). Each dot becomes a folder (`src/com/acme/...`).
-- **`<project-name>`** is the app's name outside the code: the jar (`target/server/<project-name>.jar`), the systemd service, Linux user and `/var/lib/<project-name>`, the AWS resources of the deploy kit (instance Name tag, bucket `<project-name>-deploy-<account>`, settings under `/<project-name>/`), and the titles in `AGENTS.md` and the spec files.
+- **`<top-namespace>`** is the top package prefix of all your code: ASDF systems are `<top-namespace>.<brick>` (`components/<brick>/<top-namespace>.<brick>.asd`), packages are `<top-namespace>.<brick>.core`, `.ifc` and `.ifc-test`. You type it in every package and system name, so keep it short: the product or company name (`acme`), or a dotted name (`com.acme`). Systems and packages are lowercase; every `.asd` file carries it too, and `scripts/init.sh` renames those files.
+- **`<project-name>`** is the app's name outside the code: the built binary (`projects/<name>/bin/<binary>`), the systemd service, Linux user and `/var/lib/<project-name>`, the AWS resources of the deploy kit (instance Name tag, bucket `<project-name>-deploy-<account>`, settings under `/<project-name>/`), and the titles in `AGENTS.md` and the spec files.
 
 Rules `init.sh` enforces:
 
 | Name | Allowed | Examples |
 |---|---|---|
 | project name | lowercase letters, digits and dashes, starting with a letter | `todo-app`, `acme-shop` |
-| top namespace | one or more dot-separated parts of lowercase letters and digits, each starting with a letter (no dashes: they become `_` in folder names) | `acme`, `com.acme` |
+| top namespace | one or more dot-separated parts of lowercase letters and digits, each starting with a letter | `acme`, `com.acme` |
 
-Also avoid namespaces that already exist (`clojure`, `java`, `js`) and JavaScript reserved words (`class`, `default`, `new`, `interface`), which break the ClojureScript build. Pick the namespace once: renaming it later touches every file and folder.
+Also avoid a top package that collides with an existing library's packages. Pick the top package once: renaming it later touches every file and folder.
 
 Example, `scripts/init.sh todo-app com.acme`, after a few batches. `todo-app` shows up in files, services and AWS; `com.acme` only in code:
 
 ```text
 todo-app/                                   ← your folder (any name)
-├── workspace.edn                           :top-namespace "com.acme"
-├── deps.edn                                com.acme/todo {:local/root "components/todo"}
-├── build.clj                               → target/server/todo-app.jar
-├── AGENTS.md                               "# AGENTS.md — todo-app"
+├── workspace.sexp                         :top-package "com.acme"
+├── qlfile, qlfile.lock                    Qlot pins every library
+├── .lisp-versions                         sbcl and ecl versions
+├── AGENTS.md                              "# AGENTS.md — todo-app"
 ├── components/
-│   ├── todo/                               ← component name (chosen while planning)
-│   │   ├── deps.edn
-│   │   ├── src/com/acme/todo/
-│   │   │   ├── ifc.cljc                    (ns com.acme.todo.ifc)    ← public API
-│   │   │   └── core.cljc                   (ns com.acme.todo.core)   ← private logic
-│   │   └── test/com/acme/todo/
-│   │       └── ifc_test.cljc               (ns com.acme.todo.ifc-test)
+│   ├── todo/                              ← component name (chosen while planning)
+│   │   ├── com.acme.todo.asd              system com.acme.todo and com.acme.todo/test
+│   │   ├── src/
+│   │   │   ├── core.lisp                  (defpackage com.acme.todo.core)  ← private logic
+│   │   │   └── ifc.lisp                   (defpackage com.acme.todo.ifc)   ← public API
+│   │   └── test/ifc-test.lisp             suite :com.acme.todo
 │   └── user/
-│       └── src/com/acme/user/ifc.clj       (ns com.acme.user.ifc)
+│       └── com.acme.user.asd              src/core.lisp, src/ifc.lisp, test/ifc-test.lisp
 ├── bases/
 │   ├── api-server/
-│   │   └── src/com/acme/api_server/core.clj  (ns com.acme.api-server.core)  ← dash in ns = _ in file
-│   └── web-app/
-│       └── src/com/acme/web_app/core.cljs    (ns com.acme.web-app.core)
+│   │   ├── com.acme.api-server.asd        no ifc package: nothing depends on a base
+│   │   └── src/core.lisp                  (defpackage com.acme.api-server.core)
+│   └── web-app/static/                    index.html, css/style.css, js/ (plain files, no build)
 ├── projects/
-│   └── server/deps.edn                     bundles com.acme/todo, com.acme/api-server, ...
-└── extras/deploy-ec2/                      instance Name=todo-app, bucket todo-app-deploy-<acct>,
-                                            settings /todo-app/..., /opt/todo-app/todo-app.jar,
-                                            systemd unit todo-app.service, user todo-app
+│   └── server/
+│       ├── com.acme.projects.server.asd   depends on the bricks it ships; asdf:make
+│       └── bin/todo-app                   built binary (SBCL)
+├── development/
+│   ├── com.acme.development.asd           every brick, fakes for external services
+│   └── src/dev.lisp                       (start) (stop) (status) (reload)
+└── extras/deploy-ec2/                     instance Name=todo-app, bucket todo-app-deploy-<acct>,
+                                           settings /todo-app/..., /opt/todo-app/todo-app,
+                                           systemd unit todo-app.service, user todo-app
 ```
 
-With `scripts/init.sh todo-app acme` everything is the same, except the code reads `acme.todo.ifc`, folders are `src/acme/todo/`, and brick lib names are `acme/todo`.
-
-Component and base names (`todo`, `user`, `api-server`) are not set by `init.sh`: `/prd-to-plan` chooses them while planning, and they may contain dashes (a dash in a namespace becomes `_` in the file path, as usual in Clojure).
+Component and base names (`todo`, `user`, `api-server`) are not set by `init.sh`: `/prd-to-plan` chooses them while planning, and they may contain dashes (the system `com.acme.api-server` and package `com.acme.api-server.ifc` are lowercase).
 
 ## The loop
 
-1. **Plan**: copy `docs/prd-template.md` to `prd.md` and fill it in (plain words; numbered requirements help). Then, with your strongest model, run `/prd-to-plan`. It reads the PRD, asks only about decisions that change scope, cost or behaviour (and records the rest as assumptions), designs the bricks, pins library versions, writes `spec/plan.md` with a requirements-to-batch table, fills `AGENTS.md` Sections 4 and 6, writes every batch, and commits `docs(spec): ...`. You can also plan by hand from the skeletons.
-2. **Run**: `/run-batches 1 5` executes and reviews batches 1-5 in order. Each executor works test-first against a live nREPL, passes the gate, ticks `Executed`, writes notes for the reviewer and commits `feat(batch-N)`. Each reviewer attacks the diff, fixes what it finds, ticks `Reviewed` and commits `review(batch-N)`.
+1. **Plan**: copy `docs/prd-template.md` to `prd.md` and fill it in (plain words; numbered requirements help). Then, with your strongest model, run `/prd-to-plan`. It reads the PRD, asks only about decisions that change scope, cost or behaviour (and records the rest as assumptions), designs the bricks, picks libraries (Quicklisp projects and the systems they provide) and pins their versions, writes `spec/plan.md` with a requirements-to-batch table, fills `AGENTS.md` Sections 4 and 6, writes every batch, and commits `docs(spec): ...`. You can also plan by hand from the skeletons.
+2. **Run**: `/run-batches 1 5` executes and reviews batches 1-5 in order. Each executor works test-first with `scripts/check.sh` (SBCL and `--lisp ecl`), passes the gate, ticks `Executed`, writes notes for the reviewer and commits `feat(batch-N)`. Each reviewer attacks the diff, fixes what it finds, ticks `Reviewed` and commits `review(batch-N)` (and tags `stable-batch-N`).
 3. **Change something later**: for one feature, `/plan-batch make the theme picker matter in play`; for a revised PRD, edit `prd.md` and run `/prd-to-plan` again (it only adds batches for what changed). Then `/run-batches N [M]`.
 
 Batches never push or deploy; you do that after reading the reports.
@@ -129,10 +135,10 @@ Batches never push or deploy; you do that after reading the reports.
 
 - **Reviews pay for themselves.** Reviewers regularly found real defects in green batches: a rate limit bypassable with one header, state changed in memory when the disk write failed, labels clipped at 360px, music too quiet for phone speakers.
 - **Test in a real browser, on the release build, at 320-430px, in every language.** Unit tests did not catch any of the UI bugs above.
-- **Ask for proof of Red.** One commit per batch hides whether tests came first, so executors record each new test's failing output in their notes and reviewers check it (and break the code to confirm when it is missing). A test that never failed proves nothing.
+- **Ask for proof of Red.** One commit per batch hides whether tests came first, so executors record each new test's failing output from `scripts/check.sh` in their notes and reviewers check it (and break the code to confirm when it is missing). A test that never failed proves nothing.
 - **Name things exactly in prompts.** Prompts that list the files, functions and edge cases to read and test produced far better batches than prompts that describe intent.
 - **Executors can run out of turns right before committing**: `/run-batches` detects a ticked box without a commit and re-runs once.
-- **Leftover processes** (nREPLs, dev servers, headless browsers) pile up unless every step stops what it started, by PID or by a unique path, never by a pattern that can match its own shell.
-- **Fake what you do not have yet.** An integration without credentials blocked a whole batch in an earlier project. Put each external service behind a component interface with a fake implementation chosen by the `+default` profile; only the live implementation waits for keys.
+- **Leftover processes** (Swank servers, dev servers, headless browsers) pile up unless every step stops what it started, by PID or by a unique path, never by a pattern that can match its own shell.
+- **Fake what you do not have yet.** An integration without credentials blocked a whole batch in an earlier project. Put each external service behind a component interface with a fake system that `development/` loads; only the live system waits for keys.
 - **Headless agents run unattended** with your user's rights (see `scripts/agents.conf.example`): use them only in repos you trust and without production credentials in the environment.
 - **Repo files never name AI vendors or models**: they say tiers; the mapping lives in the gitignored `scripts/agents.conf`.

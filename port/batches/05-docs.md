@@ -32,11 +32,11 @@ Facts the docs must state (and nothing that contradicts them):
 
 ## Handoff
 
-- Done:
-- Files:
+- Done: Rewrote rules and docs for the Common Lisp workspace (SBCL/ECL, ASDF, Qlot, FiveAM, check.sh/gate.sh); AGENTS.md Sections 1-4 and 6, guide with quoted hello files, plan skeleton, README table/quick start, optional-web/browser-testing wording.
+- Files: AGENTS.md, spec/polylith-guide.md, spec/plan.md, README.md, docs/browser-testing.md, port/batches/05-docs.md, port/batches.md
 - Red evidence: (none: docs only)
-- Gate:
-- Gotchas:
+- Gate: scripts/gate.sh --release passed (versions, poly check, check ws.poly, poly test :all SBCL+ECL, build hello-cli); sblint/clfmt skip (not on PATH), js skip (no static JS).
+- Gotchas: Step 5 grep matched only ignored target/ artifacts; removed target/ before the gate, re-ran grep after gate with no matches. Web bases are plain static JS/HTML/CSS with no build step.
 
 ## Review
 

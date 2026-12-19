@@ -1,6 +1,6 @@
 # Real-Browser Checks (Headless Chromium + CDP)
 
-Unit tests do not see layout, audio, WebGL, minification or touch bugs. In earlier projects a real-browser pass found clipped labels at 360px, music too quiet to hear on a phone, and advanced-compilation property renames — all with green unit tests. Run these checks for every batch that touches UI, and in every review of one.
+Unit tests do not see layout, audio, WebGL, minification or touch bugs. In earlier projects a real-browser pass found clipped labels at 360px, music too quiet to hear on a phone, and broken asset paths after packaging — all with green unit tests. Run these checks for every batch that touches UI, and in every review of one.
 
 ## Start a browser
 
@@ -25,7 +25,7 @@ node my-check.mjs "ws://127.0.0.1:$PORT$WSPATH" http://localhost:3000/
 
 Check at least: **320x640, 360x800, 390x844, 430x932**, in every supported language, in each UI state (idle, during a timed event, with a sheet open). For each: `layoutProblems('header *, button')` is empty, no horizontal overflow (`document.documentElement.scrollWidth <= innerWidth`), `consoleErrors()` is empty, and look at the screenshots yourself (`montage a.png b.png -tile 1x sheet.png` makes one image to inspect).
 
-Test the **release build** served the way production serves it (e.g. the uberjar), not only the dev build: advanced compilation and packaging bugs only show there. If CSS/HTML lives inside the jar, rebuild the jar after every CSS change before re-measuring.
+Test the **release build** served the way production serves it (the project binary), not only a development server: packaging, path and caching bugs only show there. If CSS/HTML/JS lives inside the binary, rebuild it after every static file change before re-measuring.
 
 ## Stop it (do not skip)
 

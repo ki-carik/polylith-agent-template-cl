@@ -9,78 +9,59 @@ Read this entire file before writing or reviewing ANY code in this repository.
 Before touching any file in a session:
 1. Read `AGENTS.md` (this file) and `spec/polylith-guide.md`.
 2. Read the assigned batch specification in `spec/plan.md` and `spec/batches.md`.
-3. Inspect the existing `workspace.edn`, `deps.edn`, and any referenced component `ifc` files, so you NEVER guess namespaces, arities, or library versions.
+3. Inspect the existing `workspace.sexp`, `qlfile`/`qlfile.lock`, `.lisp-versions`, and any referenced component `.asd`/`ifc` files, so you NEVER guess system names, package names, lambda lists, or library versions.
 4. Stay strictly within your assigned batch scope. Do not implement future batches early or refactor unrelated bricks.
 
 ---
 
 ## 2. Polylith Architecture Invariants (NON-NEGOTIABLE)
 
-1. **Top Namespace & Interface Name**:
-   - `:top-namespace` is `"{{TOP_NS}}"`.
-   - `:interface-ns` is `"ifc"` (NEVER `interface`: it is a reserved word in JavaScript, so a ClojureScript `…interface` namespace breaks).
-   - `:dialects` in `workspace.edn` MUST be `["clj" "cljs"]` so `poly check` validates Clojure, ClojureScript and `.cljc` bricks.
+1. **Top package, interface and Lisps**:
+   - `:top-package` in `workspace.sexp` is `"{{top_ns}}"`; `:interface` is `"ifc"`.
+   - `:lisps` in `workspace.sexp` is `("sbcl" "ecl")`: every brick must compile and pass its tests on both (`.lisp-versions` pins the versions).
+   - System names are lowercase and carry the top package: `{{top_ns}}.<brick>` (Quicklisp lowercases names). Packages: `{{top_ns}}.<brick>.core`, `{{top_ns}}.<brick>.ifc`, `{{top_ns}}.<brick>.ifc-test`.
 2. **Strict Brick Boundaries**:
-   - Every component exposes its public API exclusively through `{{TOP_NS}}.<component>.ifc` (`src/{{TOP_NS_PATH}}/<component>/ifc.clj`, `.cljc`, or `.cljs`).
-   - `ifc` namespaces MUST be thin delegation layers (docstrings + explicit arglists calling internal `core`/helper namespaces). Business logic lives in internal namespaces (`{{TOP_NS}}.<component>.core`, …), NOT in `ifc`.
-   - No component or base may EVER `:require` another component's internal namespace; always require `{{TOP_NS}}.<component>.ifc`.
-   - Components may depend on other components' `ifc` namespaces, NEVER on bases. No circular dependencies.
-   - Bases are thin entry points wiring transport/UI to component `ifc` functions.
-   - External services (payments, email, third-party APIs) sit behind a component interface with a fake implementation selected by the `+default` profile, so every batch can be built and tested without credentials (`spec/polylith-guide.md` Section 7).
-3. **Cross-Platform `.cljc` Discipline**:
-   - Shared domain components MUST be `.cljc` and compile cleanly in both JVM Clojure and ClojureScript.
-   - Never place unguarded JVM-only (`java.*`) or JS/DOM-only (`js/*`) interop in `.cljc` files; wrap platform-specific calls in `#?(:clj ... :cljs ...)`.
+   - Every component exposes its public API exclusively through `{{top_ns}}.<component>.ifc` (`src/ifc.lisp`).
+   - `src/ifc.lisp` is ONLY a `defpackage` that imports public symbols from `{{top_ns}}.<component>.core` and re-exports them; no wrapper functions, no business logic. CLOS classes and generic functions work across bricks because callers and implementations use the same symbols.
+   - No component or base may EVER use another component's internal `{{top_ns}}.<component>.core` package; use only `{{top_ns}}.<component>.ifc` (no `::` access).
+   - Components may depend on other components' `ifc` packages, NEVER on bases. No circular dependencies.
+   - Bases are thin entry points wiring transport/UI to component `ifc` functions. Bases have no `ifc` package: nothing depends on a base.
+   - External services (payments, email, third-party APIs) sit behind a component interface with a fake system that `development/` loads, so every batch can be built and tested without credentials (`spec/polylith-guide.md` Section 7).
+3. **Portability**:
+   - Brick code runs on SBCL and ECL.
+   - Implementation packages (`sb-*`, `ext:`) only behind `#+sbcl`/`#+ecl` or in a portable library.
+   - ECL does not report undefined functions at compile time; SBCL does. Pass `scripts/check.sh <system> --lisp ecl` as well as SBCL.
 
 ---
 
-## 3. Live nREPL-Driven TDD Workflow (`clj-nrepl-eval`)
+## 3. Red -> Green -> Refactor with `scripts/check.sh`
 
-All Clojure and `.cljc` development MUST be performed interactively against a live nREPL using `clj-nrepl-eval` (`clojure-mcp-light`), following strict **Red -> Green -> Refactor** TDD.
+All Common Lisp development MUST be test-first against a fresh Lisp image using `scripts/check.sh` (no REPL state, no ports). Agents do not need `scripts/repl.sh`; Swank is for people working from an editor.
 
-### 3.1 Dynamic Port Discovery (NEVER Hardcode a Port!)
-- **Hard Rule**: NEVER hardcode an nREPL port number in `deps.edn`, scripts, prompts, or commands.
-- The `:nrepl` alias starts `nrepl.cmdline` without `--port`, binding a free port and writing `.nrepl-port` (which MUST stay gitignored).
-- **Use `scripts/nrepl.sh`** for this workspace's nREPL. It starts `clojure -M:dev:test:nrepl` in the background (adding `:+default` when `deps.edn` defines profiles, `spec/polylith-guide.md` Section 7), waits for `.nrepl-port`, records the PID in `.nrepl-pid`, and stops only that process, never another project's REPL on the same machine:
-  ```bash
-  cd <repo>                                  # agent shells may reset the working directory
-  NREPL_PORT=$(scripts/nrepl.sh start)       # reuses a running one; first start may download deps
-  clj-nrepl-eval -p "$NREPL_PORT" '(+ 1 2)'
-  scripts/nrepl.sh stop                      # before you finish the batch
-  ```
-  `clj-nrepl-eval --discover-ports` (run from the repo directory) lists the REPLs it can see, for a manual check.
-- **Classpath Refresh Rule**: after editing `deps.edn` (a new `:local/root` brick or Maven dependency), an older nREPL JVM does NOT see the new paths. Verify with:
-  ```bash
-  clj-nrepl-eval -p "$NREPL_PORT" '(clojure.java.io/resource "{{TOP_NS_PATH}}/<brick>/ifc_test.cljc")'
-  ```
-  (check the test file: tests exist before the `ifc` does). If `nil`: `NREPL_PORT=$(scripts/nrepl.sh restart)`. Otherwise keep the same nREPL alive across all Red -> Green -> Refactor cycles of the batch.
-- **Never stop processes by a generic pattern** (`pkill -f nrepl`, `pkill java`): other workspaces run REPLs too. Stop what you started by its PID.
-
-### 3.2 Red -> Green -> Refactor Cycle
+### 3.1 The Loop
 1. **Red (Write Failing Tests First)**:
-   - Create/update `test/{{TOP_NS_PATH}}/<brick>/ifc_test.cljc` (or `.clj`) testing the public `{{TOP_NS}}.<brick>.ifc` contract, including edge cases and invalid inputs.
-   - Evaluate in the live nREPL via heredoc (avoids shell escaping bugs):
+   - Create/update `test/ifc-test.lisp` testing the public `{{top_ns}}.<brick>.ifc` contract, including edge cases and invalid inputs.
+   - Run:
      ```bash
-     clj-nrepl-eval -p "$NREPL_PORT" <<'EOF'
-     (require '[{{TOP_NS}}.<brick>.ifc-test] :reload-all)
-     (clojure.test/run-tests '{{TOP_NS}}.<brick>.ifc-test)
-     EOF
+     scripts/check.sh {{top_ns}}.<brick>             # SBCL
+     scripts/check.sh {{top_ns}}.<brick> --lisp ecl  # ECL
      ```
-   - Confirm the new test fails for the expected reason before writing implementation code. For a new brick, first create the thin `ifc` over a stub `core` whose functions return `nil` (or a plausible wrong value where `nil` would make a shared test helper throw), so each test fails on its own assertion; "namespace not found" is one error for the whole file and is not per-test Red evidence.
-   - Tests that run through a shared setup helper often error inside the helper, so their real assertions never fail visibly. For those, add a **mutation check** after Green: break the rule in `core` (e.g. reorder a validation, drop a limit), confirm the matching test fails, record that line, revert.
-   - **Record the Red evidence**: for each new or changed test, keep the test name and the 1-3 key lines of its failing output (use `grep -a` when extracting it: test output with a NUL byte makes plain `grep` treat it as binary and print nothing) (the `FAIL in ...` / `ERROR in ...` line and the expected/actual or exception message). It goes into the batch's Executor Notes. A test that never failed proves nothing: if a new test passes on first run, say why (e.g. it pins existing behaviour) or make it stricter until it can fail.
-   - `.cljs`-only code (browser engines) is tested with `npm run test:cljs` (shadow-cljs `:node-test`); run a single namespace with `node target/cljs-test/node-tests.js --test=<ns>`.
+     It loads the system's dependencies quietly, compiles the system and `<system>/test` from source with every warning and style-warning as a failure, and runs the FiveAM suite `:{{top_ns}}.<brick>`. It prints one line per failure (at most 30) and a summary; the full log is `target/check/<system>.log`.
+   - Confirm the new test fails for the expected reason before writing implementation code. For a new brick, first create the `.asd`, thin `ifc.lisp`, and a stub `core.lisp` whose functions return NIL (or a plausible wrong value where NIL would make a shared test helper throw), so each test fails on its own assertion; "system not found" or a compile error is one error for the whole file and is not per-test Red evidence.
+   - Tests that run through a shared setup helper often error inside the helper, so their real assertions never fail visibly. For those, add a mutation check after Green: break the rule in `core.lisp`, confirm the matching test fails, record that line, revert.
+   - **Record the Red evidence**: for each new or changed test, keep the test name and the 1-3 key lines of its failing output (`FAIL ...` lines printed by `check.sh`; use `grep -a` when extracting them). It goes into the batch's Executor Notes. A test that never failed proves nothing: if a new test passes on first run, say why (e.g. it pins existing behaviour) or make it stricter until it can fail.
 2. **Green (Minimal Implementation)**:
    - Implement the simplest pure logic that satisfies the tests.
-   - Reload (`:reload-all`) and re-run until 0 failures, 0 errors.
-   - If you hit unbalanced parentheses after an edit, run `clj-paren-repair <path-to-file>`.
+   - Re-run `scripts/check.sh <system>` and `scripts/check.sh <system> --lisp ecl` until both report `ok` with 0 failures and 0 errors.
+   - If you hit unbalanced parentheses after an edit, fix them before re-running.
 3. **Refactor & Clean-Room Pre-Commit Gate**:
    - Keep functions small (~25-30 lines max), pure where possible, and well named.
-   - Before committing ANY batch, run the gate from a cold shell so stale REPL vars cannot hide missing `:require`s or boundary leaks:
+   - Before committing ANY batch, run the gate from a cold shell so stale state cannot hide missing dependencies or boundary leaks:
      ```bash
      scripts/gate.sh --release
      ```
-     The first cold run downloads dependencies and can take several minutes; later runs take about 2. It runs, failing on the first error: `poly check`, `poly test :all :dev`, `clj-kondo` (with library configs imported), `cljfmt check`, and, once the workspace has ClojureScript, `shadow-cljs compile app` and `release app` with zero warnings allowed (advanced compilation catches missing `^js` hints) plus `npm run test:cljs`; `--release` also builds every project's uberjar. Formatting problems: `scripts/gate.sh --fix-format`. CI runs the same script on every push, so "gate passed" in your notes must be true. The gate fails on clj-kondo warnings and errors; fix the `info` findings it prints too.
-4. **Real browser check for UI work**: unit tests miss layout, audio, WebGL and minification bugs. Follow `docs/browser-testing.md` (headless Chromium over CDP) at the phone sizes in Section 6, and stop every browser, dev server and nREPL you started when done.
+     The first cold run may install/find libraries and take a while; later runs are faster. It runs, failing on the first error: the `.lisp-versions` check, `scripts/poly check`, `scripts/check.sh ws.poly`, `scripts/poly test :all` on SBCL and ECL, `sblint` (when on PATH), the `clfmt` format check (when on PATH; `scripts/gate.sh --fix-format` reformats; skipped with a warning when absent), `node --check` on `bases/*/static/**/*.js` when present, and with `--release` builds every project's binary with SBCL (`asdf:make`). Logs are in `target/gate/`, one line per step in `target/gate/summary.txt`. CI runs the same script on every push, so "gate passed" in your notes must be true.
+4. **Real browser check for UI work**: only when the project has a web base. Web code is plain JS/HTML/CSS in `bases/<web>/static/` with no build step. Follow `docs/browser-testing.md` (headless Chromium over CDP) at the phone sizes in Section 6, and stop every browser and server you started when done.
 
 ---
 
@@ -88,10 +69,10 @@ All Clojure and `.cljc` development MUST be performed interactively against a li
 
 Rules 1-4 apply to every project and always stay. Add the product's own rules from rule 5 on during planning; keep each one testable.
 
-1. **Untrusted input parsing**: ALWAYS parse untrusted EDN with the `clojure.edn` reader (`read-string`, or `read` on a pushback reader), NEVER `clojure.core/read-string`. Cap the message size before parsing, accept exactly one form per message (trailing non-whitespace is invalid), reject tagged literals you did not ask for, and use fixed-precision `int?` (not `integer?`, which accepts JVM BigInts the browser cannot represent) for ids. When encoding EDN for the wire, bind every print var that changes output: `*print-length*` and `*print-level*` nil, `*print-namespace-maps*` false, `*print-readably*` true, `*print-meta*` false, and on the JVM `*print-dup*` false.
+1. **Untrusted input parsing**: ALWAYS size-cap untrusted input before parsing it, and parse it as JSON (e.g. with `jzon`), NEVER with the Lisp reader. `*read-eval*` stays nil everywhere. Validate types at the edge with `check-type`/conditions and return the plan's errors; never let raw reader or library errors reach users.
 2. **Server-authoritative rules**: limits, permissions and paid features are enforced on the server; the client is never trusted.
-3. **Secrets**: tokens and keys come from the environment (or a secret store), are compared in constant time, and never reach the browser, logs, error messages or git.
-4. **Client IP**: rate limits and logs use the TCP peer address. Trust `X-Forwarded-For` only when an explicit setting says the app runs behind your own proxy, and then only the hop that proxy appended. Check the HTTP server's defaults (http-kit: set `:legacy-unsafe-remote-addr? false`).
+3. **Secrets**: tokens and keys come from the environment (or a secret store), are compared with `ironclad:constant-time-equal`, and never reach the browser, logs, error messages or git.
+4. **Client IP**: rate limits and logs use the HTTP server's TCP peer address. Trust `X-Forwarded-For` only when an explicit setting says the app runs behind your own proxy, and then only the hop that proxy appended.
 5. **{{Project-specific invariant}}**: {{rule}}. If the product supports more than one language: every user-facing string resolves through one translation function with 100% key parity across languages.
 
 ---
@@ -134,9 +115,11 @@ When the user names one of these — as `/name args`, `$name args`, "run name ..
 
 ---
 
-## 6. UI/UX Invariants (fill in if the project has a UI)
+## 6. UI/UX Invariants (if any)
 
-1. **Design tokens**: all colors, borders, shadows, radii and fonts come from `:root` CSS custom properties in `bases/api-server/resources/public/css/style.css` — no ad-hoc hex colors in views.
+Web is optional. Section 6 and `docs/browser-testing.md` apply only when the project has a web base: plain JS/HTML/CSS in `bases/<web>/static/`, no build step.
+
+1. **Design tokens**: all colors, borders, shadows, radii and fonts come from `:root` CSS custom properties in `bases/<web>/static/css/style.css` — no ad-hoc hex colors in views.
 2. **Mobile budget**: target `{{360x800 – 390x844}}` portrait (also check 320 and 430 wide). Every interactive control has a `>= 44x44px` touch target; text inputs use `font-size >= 16px` so mobile Safari never auto-zooms.
 3. **Labels never clip**: no text is cut off or overflows horizontally at any supported width or language. Prefer dropping decorations on narrow screens over shrinking labels.
 4. **{{Project-specific UI rule}}**.
