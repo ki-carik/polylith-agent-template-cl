@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Workspace tool (Common Lisp, SBCL):
+# Workspace tool (runs on the first Lisp in :lisps of workspace.sexp):
 #   scripts/poly check
 #   scripts/poly info
 #   scripts/poly map [brick]
-#   scripts/poly test [:all] [--lisp ecl]
+#   scripts/poly test [:all] [--lisp sbcl|ecl]   # default: every Lisp in :lisps
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,7 +19,7 @@ for arg in "$@"; do
   i=$((i + 1))
 done
 
-exec scripts/lisp.sh sbcl '(let ((sink (make-broadcast-stream)))
+exec scripts/lisp.sh "$(scripts/lisps.sh --default)" '(let ((sink (make-broadcast-stream)))
   (let ((*standard-output* sink) (*error-output* sink)
         (*compile-verbose* nil) (*compile-print* nil))
     (asdf:load-system "ws.poly")))

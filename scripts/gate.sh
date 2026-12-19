@@ -2,8 +2,8 @@
 # The Clean-Room Pre-Commit Gate: the one command every batch, reviewer, human
 # and CI runs before a commit. Cold processes only; stops at the first failure.
 #
-#   scripts/gate.sh               # versions, poly check/test on SBCL + ECL, format, js
-#   scripts/gate.sh --release     # also build each project's binary (SBCL)
+#   scripts/gate.sh               # versions, poly check/test on each Lisp in :lisps, format, js
+#   scripts/gate.sh --release     # also build each project's binary (SBCL if in :lisps, else ECL)
 #   scripts/gate.sh --fix-format  # run clfmt -i on source files, then exit
 #
 # Logs: target/gate/<step>.log; one line per step in target/gate/summary.txt.
@@ -74,16 +74,20 @@ pinned_version() {
 installed_version() { { "$1" --version 2>/dev/null || true; } | head -n 1 | awk '{print $2}'; }
 version_ok() { [ "$1" = "$2" ] || [[ "$2" == "$1".* ]]; }
 
-if ! command -v sbcl >/dev/null 2>&1; then
-  say "FAIL  versions  (sbcl is not on PATH)"
+# The Lisps every brick must pass on: :lisps in workspace.sexp (set by scripts/init.sh).
+if ! lisps_out="$(scripts/lisps.sh 2>&1)"; then
+  say "FAIL  versions  ($lisps_out)"
   exit 1
 fi
-if ! command -v ecl >/dev/null 2>&1; then
-  say "FAIL  versions  (ecl is not on PATH: ECL is required)"
-  exit 1
-fi
+mapfile -t LISPS <<< "$lisps_out"
+for impl in "${LISPS[@]}"; do
+  if ! command -v "$impl" >/dev/null 2>&1; then
+    say "FAIL  versions  ($impl is not on PATH; it is in :lisps of workspace.sexp)"
+    exit 1
+  fi
+done
 version_warnings=()
-for impl in sbcl ecl; do
+for impl in "${LISPS[@]}"; do
   want="$(pinned_version "$impl")"
   got="$(installed_version "$impl")"
   if ! version_ok "$want" "$got"; then
@@ -101,10 +105,12 @@ else
 fi
 
 run_step "poly check" "$LOGS/poly-check.log" scripts/poly check
-run_step "check ws.poly" "$LOGS/check-ws.poly.log" scripts/check.sh ws.poly
-run_step "check ws.poly (ecl)" "$LOGS/check-ws.poly-ecl.log" scripts/check.sh ws.poly --lisp ecl
-run_step "poly test :all (sbcl)" "$LOGS/poly-test-sbcl.log" scripts/poly test :all
-run_step "poly test :all (ecl)" "$LOGS/poly-test-ecl.log" scripts/poly test :all --lisp ecl
+for impl in "${LISPS[@]}"; do
+  run_step "check ws.poly ($impl)" "$LOGS/check-ws.poly-$impl.log" scripts/check.sh ws.poly --lisp "$impl"
+done
+for impl in "${LISPS[@]}"; do
+  run_step "poly test :all ($impl)" "$LOGS/poly-test-$impl.log" scripts/poly test :all --lisp "$impl"
+done
 
 if command -v clfmt >/dev/null 2>&1; then
   format_log="$LOGS/format.log"
@@ -153,11 +159,14 @@ else
 fi
 
 if [ "$RELEASE" = 1 ]; then
+  # SBCL makes self-contained binaries; an ECL binary needs ECL where it runs.
+  build_lisp=ecl
+  for impl in "${LISPS[@]}"; do [ "$impl" = sbcl ] && build_lisp=sbcl; done
   while IFS= read -r asd; do
     sys="$(system_of "$asd")"
     export WS_SYSTEM="$sys"
-    run_step "build $sys (sbcl)" "$LOGS/build-$sys.log" \
-      scripts/lisp.sh sbcl '(ws:build (uiop:getenv "WS_SYSTEM"))'
+    run_step "build $sys ($build_lisp)" "$LOGS/build-$sys.log" \
+      scripts/lisp.sh "$build_lisp" '(ws:build (uiop:getenv "WS_SYSTEM"))'
   done < <(asd_files projects)
 fi
 

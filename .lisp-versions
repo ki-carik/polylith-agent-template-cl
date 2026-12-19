@@ -1,3 +1,4 @@
-# Lisp implementations this workspace is built and tested with. CI installs these.
+# Lisp versions. The gate checks those in :lisps (workspace.sexp). CI installs
+# both either way: Qlot runs on SBCL, and clfmt is built with ECL.
 sbcl 2.6.10
 ecl 26.5.5

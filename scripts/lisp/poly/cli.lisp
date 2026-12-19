@@ -28,7 +28,8 @@
                   components bases projects)))))
 
 (defun parse-test-args (args)
-  (let ((all nil) (impl "sbcl") (rest args))
+  "Returns ALL and the Lisp named by --lisp, or NIL for every Lisp in :lisps."
+  (let ((all nil) (impl nil) (rest args))
     (loop while rest do
       (let ((arg (pop rest)))
         (cond
@@ -65,13 +66,20 @@
            (t (format nil "FAIL ~a~@[: ~a~]" system line)))
          ok)))))
 
+(defun workspace-lisps (root)
+  "The Lisps in :lisps of workspace.sexp, as scripts/lisps.sh prints them."
+  (uiop:run-program (list (namestring (merge-pathnames "scripts/lisps.sh" root)))
+                    :directory (namestring root) :output :lines))
+
 (defun cmd-test (root args)
   (multiple-value-bind (all impl) (parse-test-args args)
-    (let ((failed nil))
-      (dolist (system (ws.poly:affected-systems root all))
-        (multiple-value-bind (line ok) (run-check root system impl)
-          (format t "~a~%" line)
-          (unless ok (setf failed t))))
+    (let ((failed nil)
+          (lisps (if impl (list impl) (workspace-lisps root))))
+      (dolist (lisp lisps)
+        (dolist (system (ws.poly:affected-systems root all))
+          (multiple-value-bind (line ok) (run-check root system lisp)
+            (format t "~a~%" line)
+            (unless ok (setf failed t)))))
       (when failed
         (finish-output)
         (uiop:quit 1)))))
@@ -94,6 +102,6 @@
       ((string-equal command "test") (cmd-test root args))
       (t
        (format *error-output*
-               "usage: scripts/poly check|info|map [brick]|test [:all] [--lisp ecl]~%")
+               "usage: scripts/poly check|info|map [brick]|test [:all] [--lisp sbcl|ecl]~%")
        (finish-output *error-output*)
        (uiop:quit 2)))))

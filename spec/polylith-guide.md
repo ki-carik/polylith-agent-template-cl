@@ -1,6 +1,6 @@
 # Polylith Guide for Common Lisp (`{{top_ns}}` Workspace)
 
-The Polylith conventions this workspace follows, on SBCL and ECL with ASDF, Qlot and FiveAM. To set up a new project from the template (tools, `scripts/init.sh`, first gate, agents, planning), follow **Getting started, from step 0** in `README.md`; this guide is about how the code is built.
+The Polylith conventions this workspace follows, on the Lisps in `:lisps` (SBCL, ECL or both) with ASDF, Qlot and FiveAM. To set up a new project from the template (tools, `scripts/init.sh`, first gate, agents, planning), follow **Getting started, from step 0** in `README.md`; this guide is about how the code is built.
 
 ---
 
@@ -8,18 +8,18 @@ The Polylith conventions this workspace follows, on SBCL and ECL with ASDF, Qlot
 
 ```text
 {{PROJECT_NAME}}/
-├── workspace.sexp                ; Polylith metadata (:top-package "{{top_ns}}", :interface "ifc", :lisps ("sbcl" "ecl"), :projects ("hello-cli"))
+├── workspace.sexp                ; Polylith metadata (:top-package "{{top_ns}}", :interface "ifc", :lisps, :projects ("hello-cli"))
 ├── qlfile                       ; Quicklisp projects every brick may use (fiveam, slime)
 ├── qlfile.lock                  ; Pinned versions: commit it; `qlot install` fetches into .qlot/
-├── .lisp-versions               ; SBCL and ECL versions CI installs and the gate checks
+├── .lisp-versions               ; SBCL and ECL versions: CI installs both, the gate checks those in :lisps
 ├── .gitignore                   ; .qlot/, *.fasl, *.fas, target/, .swank-port, .swank-pid, projects/*/bin/, data/, scripts/agents.conf
 ├── .github/workflows/ci.yml     ; Runs scripts/gate.sh --release on every push
 ├── scripts/
-│   ├── check.sh                 ; Red -> Green loop for one system (SBCL, or --lisp ecl)
+│   ├── check.sh                 ; Red -> Green loop for one system (each Lisp in :lisps, or --lisp)
 │   ├── expand.sh                ; Print a macro call's expansion
 │   ├── gate.sh                  ; Clean-Room Pre-Commit Gate
 │   ├── lisp.sh                  ; Run one form in a fresh Lisp with .qlot/ and every brick registered
-│   ├── poly                     ; check | info | map [brick] | test [:all] [--lisp ecl]
+│   ├── poly                     ; check | info | map [brick] | test [:all] [--lisp sbcl|ecl]
 │   ├── repl.sh                  ; Swank server for editors (agents do not need it)
 │   ├── notify.sh                ; Tell the person at the keyboard that an agent finished or needs them
 │   ├── review-pack.sh           ; The one file a reviewer starts from
@@ -60,7 +60,7 @@ Reference `workspace.sexp`:
 
 - **`:top-package`** is the prefix every ASDF system name and package carries: system `{{top_ns}}.<brick>`, packages `{{top_ns}}.<brick>.core`, `{{top_ns}}.<brick>.ifc` and `{{top_ns}}.<brick>.ifc-test`.
 - **`:interface "ifc"`** names each component's public API package. `src/ifc.lisp` holds only a `defpackage` that imports symbols from core and exports them; there are no wrapper functions, so classes and generic functions are the same symbols in every brick and CLOS methods dispatch across brick boundaries.
-- **`:lisps ("sbcl" "ecl")`** lists the implementations every brick must compile and pass its tests on; `.lisp-versions` pins the versions.
+- **`:lisps`** lists the implementations every brick must compile and pass its tests on: `("sbcl" "ecl")`, `("sbcl")` or `("ecl")`, chosen by `scripts/init.sh`. `check.sh`, `poly test` and the gate run on each; `poly`, `expand.sh` and `repl.sh` run on the first. `.lisp-versions` pins the versions.
 - **System names are lowercase and carry the top package** (`{{top_ns}}.hello`); Quicklisp lowercases names. An `.asd` file is named after the primary system it defines: `components/hello/{{top_ns}}.hello.asd` defines `{{top_ns}}.hello` and `{{top_ns}}.hello/test`.
 - **Dotted top packages** (`com.acme`) work too: systems read `com.acme.<brick>`, packages `com.acme.<brick>.ifc`, and `.asd` files `com.acme.<brick>.asd`.
 
@@ -214,7 +214,7 @@ A project builds one deployable binary from a base and the components it ships. 
   :entry-point "{{top_ns}}.hello-cli.core:main")
 ```
 
-List only the bricks the artifact needs (and the live implementation, never the fake, for external services). `scripts/gate.sh --release` (or `scripts/lisp.sh sbcl '(ws:build "{{top_ns}}.projects.hello-cli")'`) runs `asdf:make` on SBCL and writes `projects/<p>/bin/<binary>`. SBCL-only; ECL is for compiling and testing bricks. A brick missing from the project's `:depends-on` passes in development but fails in the built binary: build it and smoke-run it.
+List only the bricks the artifact needs (and the live implementation, never the fake, for external services). `scripts/gate.sh --release` (or `scripts/lisp.sh sbcl '(ws:build "{{top_ns}}.projects.hello-cli")'`) runs `asdf:make` and writes `projects/<p>/bin/<binary>`. The gate builds with SBCL when it is in `:lisps`, else with ECL (an ECL binary links `libecl`, so ECL must be installed where it runs). A brick missing from the project's `:depends-on` passes in development but fails in the built binary: build it and smoke-run it.
 
 ### Development project
 `development/{{top_ns}}.development.asd` depends on every brick, and its test system `{{top_ns}}.development/test` tests `src/dev.lisp` (package `{{top_ns}}.dev`). Add each new brick to `:depends-on`; for an external service depend on its fake implementation, never the live one (Section 7). A brick left out is still tested by `scripts/poly test`, but `(dev:reload)` and the Swank image (`scripts/repl.sh`) never load it, and `poly check` does not flag it.
@@ -228,14 +228,14 @@ External libraries are pinned with Qlot: `qlfile` lists Quicklisp projects, `qlf
 
 | Command | Purpose |
 |---|---|
-| `scripts/check.sh <system> [--lisp ecl]` | The Red -> Green loop for one system in a fresh image: loads its dependencies quietly, compiles the system and `<system>/test` from source with every warning and style-warning as a failure, and runs the FiveAM suite `:<system>`. Prints at most 30 problem lines and a summary; full log in `target/check/<system>.log`. Exit 0 only when all passes. The printed `FAIL ...` lines are the Red evidence to record. |
-| `scripts/expand.sh <system> '<form>' [--package <pkg>] [--all] [--lisp ecl]` | Prints the macro expansion of FORM, read with `*read-eval*` off in PKG (default `<system>.core`; test packages work too). `--all` gives full `macroexpand` instead of `macroexpand-1`. Gensyms print as `#:G123` (shared as `#1=#:G123 ... #1#`), so compare shapes, not names. |
+| `scripts/check.sh <system> [--lisp sbcl\|ecl]` | The Red -> Green loop for one system in a fresh image, on each Lisp in `:lisps` (or the one named): loads its dependencies quietly, compiles the system and `<system>/test` from source with every warning and style-warning as a failure, and runs the FiveAM suite `:<system>`. Prints at most 30 problem lines and a summary line per Lisp; full log in `target/check/<lisp>/<system>.log`. Exit 0 only when all passes. The printed `FAIL ...` lines are the Red evidence to record. |
+| `scripts/expand.sh <system> '<form>' [--package <pkg>] [--all] [--lisp sbcl\|ecl]` | Prints the macro expansion of FORM, read with `*read-eval*` off in PKG (default `<system>.core`; test packages work too). `--all` gives full `macroexpand` instead of `macroexpand-1`. Gensyms print as `#:G123` (shared as `#1=#:G123 ... #1#`), so compare shapes, not names. |
 | `scripts/repl.sh start\|port\|stop\|restart` | A Swank server with the development system loaded, for people in an editor (SLIME, SLY, Lem). Free port on 127.0.0.1 written to `.swank-port`, PID in `.swank-pid`; SBCL only. Agents do not need it: they use `scripts/check.sh`. |
 | `scripts/poly check` | Validates workspace structure: brick boundaries (other bricks' `.ifc` packages only), no component depends on a base, no dependency cycles, every component `src/ifc.lisp` is one `defpackage`, and system names are lowercase under the top package and match their `.asd` file name. Must exit 0 for every batch. |
 | `scripts/poly info` | Table of components, bases, projects and change status. |
 | `scripts/poly map [brick]` | Prints every component's `ifc` exports with lambda lists and docstrings, without opening the brick's files. |
-| `scripts/poly test [:all] [--lisp ecl]` | Runs `check.sh` on the affected systems: bricks changed since the latest `stable-*` tag plus their dependents. It tests all systems with `:all`, when there is no tag, or after a change to `qlfile`, `qlfile.lock`, `.lisp-versions`, `workspace.sexp`, `scripts/check.sh`, `scripts/lisp.sh` or `scripts/lisp/`. Default SBCL; `--lisp ecl` runs ECL. |
-| `scripts/gate.sh [--release\|--fix-format]` | The Clean-Room Pre-Commit Gate: `.lisp-versions` check, `poly check`, `check.sh ws.poly` on SBCL and ECL, `poly test :all` on SBCL and ECL, `clfmt` format check (when on PATH), `node --check` on `bases/*/static/**/*.js` (when present), and with `--release` builds every project's binary with SBCL. Logs in `target/gate/`, one line per step in `target/gate/summary.txt`. `--fix-format` runs `clfmt -i` on source files and exits (it fails when clfmt is not on PATH). |
+| `scripts/poly test [:all] [--lisp sbcl\|ecl]` | Runs `check.sh` on the affected systems: bricks changed since the latest `stable-*` tag plus their dependents. It tests all systems with `:all`, when there is no tag, or after a change to `qlfile`, `qlfile.lock`, `.lisp-versions`, `workspace.sexp`, `scripts/check.sh`, `scripts/lisp.sh` or `scripts/lisp/`. By default on each Lisp in `:lisps`; `--lisp` names one. |
+| `scripts/gate.sh [--release\|--fix-format]` | The Clean-Room Pre-Commit Gate: `.lisp-versions` check, `poly check`, `check.sh ws.poly` and `poly test :all` on each Lisp in `:lisps`, `clfmt` format check (when on PATH), `node --check` on `bases/*/static/**/*.js` (when present), and with `--release` builds every project's binary with SBCL. Logs in `target/gate/`, one line per step in `target/gate/summary.txt`. `--fix-format` runs `clfmt -i` on source files and exits (it fails when clfmt is not on PATH). |
 | `scripts/lisp.sh <sbcl\|ecl> '<form>'` | Runs one Lisp form in a fresh image with the pinned libraries and every brick registered; reads no init files. Exit 0 when the form returns, 1 when it signals an error. |
 | `scripts/notify.sh "<title>" "<message>" [low\|normal\|critical]` | Tells the person at the keyboard an agent finished or needs them (desktop, terminal bell, optional phone push); never fails or blocks. |
 | `scripts/review-pack.sh <N> [--spec <dir>] [--prefix <word>]` | Writes `target/review/<prefix>-<N>.md`: the task's Contract, Handoff and Review, the diff since before `feat(<prefix>-N)`, the gate summary and `AGENTS.md` Section 7. |
@@ -303,7 +303,7 @@ Keep the public contract in the code, its docstrings and its tests:
 - **Forgetting the brick in `development/{{top_ns}}.development.asd`.** New components must be added to its `:depends-on` (the fake implementation for external services); otherwise `(dev:reload)` and the Swank image never load them, and nothing warns you. Likewise, a brick missing from a project's `.asd` works in development but fails in the built binary — build and run the binary.
 - **Extra forms in `ifc.lisp`.** `poly check` requires `src/ifc.lisp` to contain exactly one `(defpackage ...)`. Wrapper functions or helpers belong in `core.lisp`.
 - **Unlisted libraries.** Scripts use only `.qlot/setup.lisp`; a library used by a brick must be added to `qlfile`, installed with `qlot install`, and committed with `qlfile.lock`. Add its ASDF system name to the brick's `:depends-on`.
-- **SBCL-only code.** ECL does not report undefined functions at compile time; tests must pass on both `scripts/check.sh <system>` and `scripts/check.sh <system> --lisp ecl`. Guard implementation packages (`sb-*`, `ext:`) with `#+sbcl` / `#+ecl` or use a portable library.
+- **SBCL-only code** (when ECL is in `:lisps`). ECL does not report undefined functions at compile time; `scripts/check.sh <system>` runs both Lisps, and both must pass. Guard implementation packages (`sb-*`, `ext:`) with `#+sbcl` / `#+ecl` or use a portable library.
 - **Committed build output and leftover processes.** Never commit `target/`, `.qlot/`, `projects/*/bin/`, `*.fasl` or data files. Stop any Swank server, web server or browser you started, by PID or its unique path (`scripts/repl.sh stop`), never by a generic pattern.
 
 ---

@@ -2,7 +2,7 @@
 ;;;; Loaded right after .qlot/setup.lisp: registers this workspace's bricks with
 ;;;; ASDF, ignoring ~/common-lisp and other global source registries, and defines
 ;;;; the WS helpers the scripts call. Output is kept short on purpose: agents read
-;;;; it, and every line costs tokens. Full details go to target/<tool>/<system>.log.
+;;;; it, and every line costs tokens. Full details go to target/<tool>/<lisp>/<system>.log.
 
 (defpackage #:ws
   (:use #:cl)
@@ -73,14 +73,18 @@
   (let ((lines (uiop:split-string (string-right-trim '(#\Newline) text) :separator '(#\Newline))))
     (last lines n)))
 
+(defparameter *lisp* #+sbcl "sbcl" #+ecl "ecl" #-(or sbcl ecl) "lisp"
+  "This Lisp's name, as in :lisps: summary lines and log folders carry it.")
+
 (defun log-path (tool system)
-  (let ((path (merge-pathnames (format nil "target/~a/~a.log" tool (substitute #\_ #\/ system))
+  (let ((path (merge-pathnames (format nil "target/~a/~a/~a.log" tool *lisp*
+                                       (substitute #\_ #\/ system))
                                *root*)))
     (ensure-directories-exist path)
     path))
 
 (defmacro with-log ((tool system) &body body)
-  "Run BODY with *LOG* writing to target/TOOL/SYSTEM.log."
+  "Run BODY with *LOG* writing to target/TOOL/<lisp>/SYSTEM.log."
   `(with-open-file (*log* (log-path ,tool ,system) :direction :output
                           :if-exists :supersede :if-does-not-exist :create)
      ,@body))
@@ -197,7 +201,7 @@ at compile time; ECL does not, so on ECL they surface as test errors.)"
         (push (one-line (format nil "ERROR: ~a" e)) problems)))
     (when problems
       (print-limited (reverse problems))
-      (format t "FAIL compile ~a: ~d problem~:p~%" (first systems) (length problems))
+      (format t "FAIL compile ~a (~a): ~d problem~:p~%" (first systems) *lisp* (length problems))
       (quit 1))))
 
 ;;; check
@@ -226,8 +230,8 @@ explanation in the log. Returns true when every test passed."
       (progv (list (fiveam "*TEST-DRIBBLE*")) (list *log*)
         (funcall (fiveam "EXPLAIN!") results))
       (print-limited (mapcar #'failure-line failed))
-      (format t "~:[ok~;FAIL~] ~a: ~d check~:p, ~d failed~[~:;, ~:*~d skipped~]~%"
-              failed system (length results) (length failed) skipped)
+      (format t "~:[ok~;FAIL~] ~a (~a): ~d check~:p, ~d failed~[~:;, ~:*~d skipped~]~%"
+              failed system *lisp* (length results) (length failed) skipped)
       (null failed))))
 
 (defun check (system)
@@ -242,17 +246,41 @@ as failures, then run its FiveAM suite. Exits 0 only when all of it passes."
         (load-quietly dependency))
       (compile-strictly systems)
       (cond (has-tests (quit (if (run-suite system) 0 1)))
-            (t (format t "ok ~a: compiled, no test system~%" system)
+            (t (format t "ok ~a (~a): compiled, no test system~%" system *lisp*)
                (quit 0))))))
 
 ;;; build
+
+#+ecl
+(defun ecl-make-program (system)
+  "ECL's ASDF 3.1.8 links a program without UIOP, so the binary dies at start
+(\"Package UIOP/IMAGE ... has not been created\"). Build it with make-build:
+load ECL's ASDF (with UIOP) first, then start like an SBCL program-op image."
+  (let* ((sys (asdf:find-system system))
+         (entry (asdf::component-entry-point sys))
+         (out (asdf::component-build-pathname sys))
+         (target (merge-pathnames out (asdf:system-source-directory sys))))
+    (unless (and entry out)
+      (error "~a needs :entry-point and :build-pathname to build a program" system))
+    (ensure-directories-exist target)
+    (asdf:make-build system :type :program :monolithic t
+                            :move-here (uiop:pathname-directory-pathname target)
+                            :prologue-code '(let ((*load-verbose* nil)) (require :asdf))
+                            :epilogue-code
+                            `(progn (setf uiop:*image-dumped-p* :executable)
+                                    (uiop:restore-image
+                                     :entry-point (uiop:ensure-function ,entry)
+                                     :lisp-interaction nil)))
+    (unless (probe-file target)
+      (error "ECL built no ~a" (uiop:native-namestring target)))))
 
 (defun build (system)
   "Load SYSTEM and run its :build-operation (asdf:make), e.g. a project's binary."
   (with-log ("build" system)
     (load-quietly system)
     (capturing-output (out)
-      (asdf:make system))))
+      #+ecl (ecl-make-program system)
+      #-ecl (asdf:make system))))
 
 ;;; expand
 

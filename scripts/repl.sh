@@ -9,7 +9,8 @@
 #
 # The port is picked by the OS (never hardcoded), bound to 127.0.0.1 and written
 # to .swank-port; the PID is kept in .swank-pid (both gitignored). Connect with
-# M-x slime-connect RET 127.0.0.1 RET <port>. SBCL only.
+# M-x slime-connect RET 127.0.0.1 RET <port>. It runs on the first Lisp in :lisps
+# (workspace.sexp); REPL_LISP=ecl scripts/repl.sh start picks another.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,7 +25,7 @@ start() {
   rm -f "$PORT_FILE" "$PID_FILE"
   mkdir -p target
   # setsid: its own process group, so stop takes down exactly this server.
-  setsid scripts/lisp.sh sbcl "(ws:serve-swank \"$PORT_FILE\")" >"$LOG" 2>&1 </dev/null &
+  setsid scripts/lisp.sh "${REPL_LISP:-$(scripts/lisps.sh --default)}" "(ws:serve-swank \"$PORT_FILE\")" >"$LOG" 2>&1 </dev/null &
   echo $! > "$PID_FILE"
   for _ in $(seq 600); do # the first start may compile libraries
     [ -s "$PORT_FILE" ] && { cat "$PORT_FILE"; return; }

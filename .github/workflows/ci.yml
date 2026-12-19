@@ -30,6 +30,7 @@ jobs:
         run: |
           sbcl=$(awk '$1 == "sbcl" { print $2 }' .lisp-versions)
           ecl=$(awk '$1 == "ecl" { print $2 }' .lisp-versions)
+          # Both, whatever :lisps says: Qlot runs on SBCL and clfmt is built with ECL.
           if [ -z "$sbcl" ] || [ -z "$ecl" ]; then
             echo "::error::.lisp-versions must pin both sbcl and ecl"
             exit 1

@@ -1,6 +1,6 @@
 # Polylith + Agents Workflow Template (Common Lisp)
 
-A starting kit for Common Lisp **Polylith** projects built by AI coding agents in small, reviewed batches. You describe the product, a planner agent turns it into a spec and a list of batches, cheaper agents build each batch test-first, and a stronger agent reviews and fixes every batch before the next one starts. Everything runs on SBCL and ECL, with ASDF, Qlot and FiveAM.
+A starting kit for Common Lisp **Polylith** projects built by AI coding agents in small, reviewed batches. You describe the product, a planner agent turns it into a spec and a list of batches, cheaper agents build each batch test-first, and a stronger agent reviews and fixes every batch before the next one starts. You choose the Lisps: SBCL, ECL or both. The tooling is ASDF, Qlot and FiveAM.
 
 - **Polylith** splits the code into small **bricks**. **Components** are reusable building blocks with a public API (their `ifc` package). **Bases** are entry points such as a CLI or an HTTP server. **Projects** are deployable binaries assembled from bricks.
 - **Batches** are units of work of about one agent session each, tracked in `spec/batches.md`. Each batch has one task file in `spec/batches/`.
@@ -12,7 +12,7 @@ A starting kit for Common Lisp **Polylith** projects built by AI coding agents i
 | Tool | Why | How to get it |
 |---|---|---|
 | git | the workflow commits and tags every batch | your OS package manager |
-| SBCL and ECL, at the versions in `.lisp-versions` | every brick compiles and passes its tests on both | OS packages at those versions, or Roswell: `ros install sbcl-bin/2.6.10` and `ros install ecl/26.5.5` |
+| SBCL and/or ECL, at the versions in `.lisp-versions` | every brick compiles and passes its tests on the Lisps you choose in Step 2 (Qlot also needs SBCL, and building clfmt needs ECL) | OS packages at those versions, or Roswell: `ros install sbcl-bin/2.6.10` and `ros install ecl/26.5.5` |
 | Roswell | installs Qlot (and the Lisps, if you want) | [roswell installation](https://github.com/roswell/roswell#installation) |
 | Qlot | installs the libraries pinned in `qlfile.lock` into `.qlot/` | `ros install qlot`, then put `~/.roswell/bin` on your PATH |
 | clfmt (recommended) | the gate's format check; without it the step is skipped with a warning | see below |
@@ -55,7 +55,7 @@ rm -rf .git && git init               # your project gets its own history
 
 (On GitHub you can also press **Use this template** and clone the new repository.)
 
-### Step 2: name it: `scripts/init.sh <project-name> <top-package>`
+### Step 2: name it and choose the Lisps: `scripts/init.sh <project-name> <top-package>`
 
 ```bash
 scripts/init.sh acme-shop acme
@@ -72,6 +72,22 @@ The two names do different jobs:
 - **Why it exists:** ASDF system names and Lisp package names are global in a Lisp image, shared with every library you load. Without the prefix, a brick named `log` or `http` would clash with a Quicklisp library of the same name.
 - **How to choose it:** short and yours. You type it often, so `acme` beats `com.acme.shop`. Check that no library you plan to use already has a package of that name.
 - **Choose it once:** it ends up in every file name and package, so renaming it later touches the whole workspace.
+
+Then it asks which Lisps every brick must build and pass its tests on:
+
+```text
+Which Lisps must every brick build and pass its tests on?
+  1) SBCL and ECL  (portable code, checked on both; the default)
+  2) SBCL only     (fast, self-contained binaries)
+  3) ECL only      (embeddable; binaries need ECL where they run)
+Choice [1]:
+```
+
+- **SBCL and ECL:** every check runs on both, so the code stays portable. Checks take about twice as long.
+- **SBCL only:** the fastest loop and self-contained binaries. Code may use SBCL features freely.
+- **ECL only:** for code meant to be embedded in C programs, or to run where ECL runs. Release binaries link `libecl`, so ECL must be installed where they run, and `extras/deploy-ec2` would need adapting.
+
+To skip the question (for scripts or CI), pass `--lisps sbcl,ecl`, `--lisps sbcl` or `--lisps ecl`. The choice is the `:lisps` line in `workspace.sexp`: edit it later to change it, and every script follows.
 
 What `init.sh` does: it replaces the placeholders in every file (`{{PROJECT_NAME}}`, `{{TOP_NS}}` and the lowercase `{{top_ns}}` that Lisp code uses), renames the `.asd` files that carry the placeholder, creates your local `scripts/agents.conf`, and lists the placeholders left for planning to fill. For example:
 
@@ -98,12 +114,12 @@ git add -A && git commit -m "chore: start from polylith agent template"
 scripts/gate.sh --release
 ```
 
-The first run compiles every library on both Lisps and takes a few minutes; later runs take about a minute. A passing run prints one line per step:
+The first run compiles every library on each chosen Lisp and takes a few minutes; later runs take about a minute. A passing run prints one line per step:
 
 ```text
 ok    versions
 ok    poly check
-ok    check ws.poly
+ok    check ws.poly (sbcl)
 ok    check ws.poly (ecl)
 ok    poly test :all (sbcl)
 ok    poly test :all (ecl)
@@ -116,7 +132,7 @@ gate passed 2026-12-20T00:00:00Z at a3ac475
 Look around the reference example, which stays until your plan replaces it:
 
 ```bash
-scripts/check.sh acme.hello           # compile strictly + run its tests: "ok acme.hello: 6 checks, 0 failed"
+scripts/check.sh acme.hello           # compile strictly + run its tests: "ok acme.hello (sbcl): 6 checks, 0 failed"
 scripts/poly map                      # every component's public API: "(greet name)  Return ..."
 projects/hello-cli/bin/hello-cli Ada  # the binary the gate built: "Hello, Ada!"
 ```
@@ -185,9 +201,9 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 
 | Command | What it does |
 |---|---|
-| `scripts/check.sh <system> [--lisp ecl]` | The Red -> Green loop for one system in a fresh Lisp: strict compile (every warning fails), its FiveAM suite, one line per failure, full log in `target/check/`. |
-| `scripts/poly check \| info \| map [brick] \| test [:all] [--lisp ecl]` | Brick boundaries and structure; the dependency graph; every component's public API; tests of what changed since the last `stable-*` tag. |
-| `scripts/gate.sh [--release \| --fix-format]` | The Clean-Room Pre-Commit Gate: versions, `poly check`, the tool's own tests on SBCL and ECL, `poly test :all` on SBCL and ECL, the clfmt format check, `node --check` on static JS, and with `--release` every project's binary. `--fix-format` reformats with clfmt (and fails if clfmt is missing). |
+| `scripts/check.sh <system> [--lisp sbcl\|ecl]` | The Red -> Green loop for one system in a fresh Lisp, on every Lisp in `:lisps` (or the one named): strict compile (every warning fails), its FiveAM suite, one line per failure, full log in `target/check/<lisp>/`. |
+| `scripts/poly check \| info \| map [brick] \| test [:all] [--lisp sbcl\|ecl]` | Brick boundaries and structure; the dependency graph; every component's public API; tests of what changed since the last `stable-*` tag. |
+| `scripts/gate.sh [--release \| --fix-format]` | The Clean-Room Pre-Commit Gate: versions, `poly check`, the tool's own tests and `poly test :all` on each Lisp in `:lisps`, the clfmt format check, `node --check` on static JS, and with `--release` every project's binary. `--fix-format` reformats with clfmt (and fails if clfmt is missing). |
 | `scripts/expand.sh <system> '<form>' [--package p] [--all]` | Prints a macro call's expansion. |
 | `scripts/repl.sh start \| port \| stop \| restart` | A Swank server with every brick loaded, for your editor (SLIME, SLY, Lem). Agents don't need it. |
 | `scripts/lisp.sh <sbcl\|ecl> '<form>'` | Runs one form in a fresh Lisp with the workspace set up. |

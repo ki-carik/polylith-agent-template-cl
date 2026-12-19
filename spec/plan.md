@@ -32,13 +32,13 @@ Every requirement and where it is built. IDs: `R` functional and `N` non-functio
 ## 2. Polylith Workspace & Dependency Specification (Batch 1)
 
 ### 2.1 `workspace.sexp`
-See `spec/polylith-guide.md` Section 2 (`:top-package "{{top_ns}}"`, `:interface "ifc"`, `:lisps ("sbcl" "ecl")`).
+See `spec/polylith-guide.md` Section 2 (`:top-package "{{top_ns}}"`, `:interface "ifc"`, `:lisps`, the Lisps chosen by `scripts/init.sh`: see `workspace.sexp`).
 
 ### 2.2 Libraries (Quicklisp project and system)
 Libraries are pinned with Qlot: `qlfile` lists Quicklisp projects, `qlfile.lock` pins their exact versions, and `qlot install` fetches them into `.qlot/` (scripts load `.qlot/setup.lisp` themselves; no init files). Each brick lists the ASDF systems it uses in its `.asd` `:depends-on`. Product libraries (Quicklisp project, the system name it provides, and the pinned version — looked up, never guessed): {{list them here; Batch 1 adds them to qlfile, runs qlot install, and commits qlfile.lock}}.
 
 ### 2.3 Lisp versions
-`.lisp-versions` pins the SBCL and ECL versions every brick must compile and pass its tests on (`scripts/gate.sh` checks them; CI installs them). {{Lisp versions to pin, if different from the skeleton}}.
+`.lisp-versions` pins the SBCL and ECL versions (`scripts/gate.sh` checks those in `:lisps`; CI installs both). {{Lisp versions to pin, if different from the skeleton}}.
 
 ### 2.4 ASDF systems
 Every brick is one ASDF system named `{{top_ns}}.<brick>` (lowercase, top package included) declared in `components/<brick>/{{top_ns}}.<brick>.asd`. A component exposes `{{top_ns}}.<brick>.ifc`; bases have no `ifc` package; `projects/<name>/{{top_ns}}.projects.<name>.asd` lists the bricks a binary ships and builds it with `asdf:make` (SBCL).

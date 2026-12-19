@@ -18,7 +18,7 @@ Before touching any file in a session:
 
 1. **Top package, interface and Lisps**:
    - `:top-package` in `workspace.sexp` is `"{{top_ns}}"`; `:interface` is `"ifc"`.
-   - `:lisps` in `workspace.sexp` is `("sbcl" "ecl")`: every brick must compile and pass its tests on both (`.lisp-versions` pins the versions).
+   - `:lisps` in `workspace.sexp` lists the Lisps (`("sbcl" "ecl")`, `("sbcl")` or `("ecl")`, chosen by `scripts/init.sh`): every brick must compile and pass its tests on each of them (`.lisp-versions` pins the versions). `scripts/lisps.sh` prints them.
    - System names are lowercase and carry the top package: `{{top_ns}}.<brick>` (Quicklisp lowercases names). Packages: `{{top_ns}}.<brick>.core`, `{{top_ns}}.<brick>.ifc`, `{{top_ns}}.<brick>.ifc-test`.
 2. **Strict Brick Boundaries**:
    - Every component exposes its public API exclusively through `{{top_ns}}.<component>.ifc` (`src/ifc.lisp`).
@@ -28,9 +28,9 @@ Before touching any file in a session:
    - Bases are thin entry points wiring transport/UI to component `ifc` functions. Bases have no `ifc` package: nothing depends on a base.
    - External services (payments, email, third-party APIs) are three components: `<svc>` (the protocol: generic functions, conditions, `*provider*`), `<svc>-fake` and `<svc>-live` (each a provider class with its methods). Callers depend only on `<svc>`; `development/` loads the fake, deployable projects the live one, never both. So every batch builds and tests without credentials (`spec/polylith-guide.md` Section 7).
 3. **Portability**:
-   - Brick code runs on SBCL and ECL.
+   - Brick code runs on every Lisp in `:lisps`.
    - Implementation packages (`sb-*`, `ext:`) only behind `#+sbcl`/`#+ecl` or in a portable library.
-   - ECL does not report undefined functions at compile time; SBCL does. Pass `scripts/check.sh <system> --lisp ecl` as well as SBCL.
+   - When ECL is in `:lisps`: ECL does not report undefined functions at compile time; SBCL does. `scripts/check.sh` checks every Lisp in `:lisps`, so its ECL run must pass too.
 
 ---
 
@@ -43,16 +43,16 @@ All Common Lisp development MUST be test-first against a fresh Lisp image using 
    - Create/update `test/ifc-test.lisp` testing the public `{{top_ns}}.<brick>.ifc` contract, including edge cases and invalid inputs.
    - Run:
      ```bash
-     scripts/check.sh {{top_ns}}.<brick>             # SBCL
-     scripts/check.sh {{top_ns}}.<brick> --lisp ecl  # ECL
+     scripts/check.sh {{top_ns}}.<brick>             # every Lisp in :lisps
+     scripts/check.sh {{top_ns}}.<brick> --lisp ecl  # one Lisp (sbcl or ecl)
      ```
-     It loads the system's dependencies quietly, compiles the system and `<system>/test` from source with every warning and style-warning as a failure, and runs the FiveAM suite `:{{top_ns}}.<brick>`. It prints one line per failure (at most 30) and a summary; the full log is `target/check/<system>.log`.
+     For each Lisp, it loads the system's dependencies quietly, compiles the system and `<system>/test` from source with every warning and style-warning as a failure, and runs the FiveAM suite `:{{top_ns}}.<brick>`. It prints one line per failure (at most 30) and a summary line naming the Lisp; the full log is `target/check/<lisp>/<system>.log`.
    - Confirm the new test fails for the expected reason before writing implementation code. For a new brick, first create the `.asd`, thin `ifc.lisp`, and a stub `core.lisp` whose functions return NIL (or a plausible wrong value where NIL would make a shared test helper throw), so each test fails on its own assertion; "system not found" or a compile error is one error for the whole file and is not per-test Red evidence.
    - Tests that run through a shared setup helper often error inside the helper, so their real assertions never fail visibly. For those, add a mutation check after Green: break the rule in `core.lisp`, confirm the matching test fails, record that line, revert.
    - **Record the Red evidence**: for each new or changed test, keep the test name and the 1-3 key lines of its failing output (`FAIL ...` lines printed by `check.sh`; use `grep -a` when extracting them). It goes into the task file's Handoff. A test that never failed proves nothing: if a new test passes on first run, say why (e.g. it pins existing behaviour) or make it stricter until it can fail.
 2. **Green (Minimal Implementation)**:
    - Implement the simplest pure logic that satisfies the tests.
-   - Re-run `scripts/check.sh <system>` and `scripts/check.sh <system> --lisp ecl` until both report `ok` with 0 failures and 0 errors.
+   - Re-run `scripts/check.sh <system>` until it reports `ok` with 0 failures and 0 errors on every Lisp.
    - If you hit unbalanced parentheses after an edit, fix them before re-running.
 3. **Refactor & Clean-Room Pre-Commit Gate**:
    - Keep functions small (~25-30 lines max), pure where possible, and well named.
@@ -60,7 +60,7 @@ All Common Lisp development MUST be test-first against a fresh Lisp image using 
      ```bash
      scripts/gate.sh --release
      ```
-     The first cold run may install/find libraries and take a while; later runs are faster. It runs, failing on the first error: the `.lisp-versions` check, `scripts/poly check`, `scripts/check.sh ws.poly` on SBCL and ECL, `scripts/poly test :all` on SBCL and ECL, the `clfmt` format check (when on PATH; skipped with a warning when absent; `scripts/gate.sh --fix-format` reformats, and fails when clfmt is absent), `node --check` on `bases/*/static/**/*.js` when present, and with `--release` builds every project's binary with SBCL (`asdf:make`). Logs are in `target/gate/`, one line per step in `target/gate/summary.txt`. CI runs the same script on every push, so "gate passed" in your notes must be true.
+     The first cold run may install/find libraries and take a while; later runs are faster. It runs, failing on the first error: the `.lisp-versions` check, `scripts/poly check`, `scripts/check.sh ws.poly` and `scripts/poly test :all` on each Lisp in `:lisps`, the `clfmt` format check (when on PATH; skipped with a warning when absent; `scripts/gate.sh --fix-format` reformats, and fails when clfmt is absent), `node --check` on `bases/*/static/**/*.js` when present, and with `--release` builds every project's binary (`asdf:make`; with SBCL when it is in `:lisps`, else with ECL). Logs are in `target/gate/`, one line per step in `target/gate/summary.txt`. CI runs the same script on every push, so "gate passed" in your notes must be true.
 4. **Real browser check for UI work**: only when the project has a web base. Web code is plain JS/HTML/CSS in `bases/<web>/static/` with no build step. Follow `docs/browser-testing.md` (headless Chromium over CDP) at the phone sizes in Section 6, and stop every browser and server you started when done.
 
 ---
@@ -134,7 +134,7 @@ Web is optional. Section 6 and `docs/browser-testing.md` apply only when the pro
 2. **Red evidence**: every new test has a recorded failure that matches what it asserts. For a missing or implausible one, break the code under test (or `git stash` it) and confirm the test fails; strengthen tests that cannot fail.
 3. **Contract**: names, lambda lists, return values, conditions and edge cases match the task's Contract exactly.
 4. **Boundaries**: other bricks use only `<brick>.ifc` symbols (no `::`, no `.core` package); `ifc.lisp` holds only its `defpackage`; components never depend on bases; no dependency cycles.
-5. **Portability**: no unguarded implementation packages (`sb-*`, `ext:`) in brick code; it passes on SBCL and ECL.
+5. **Portability**: no unguarded implementation packages (`sb-*`, `ext:`) in brick code; it passes on every Lisp in `:lisps`.
 6. **Safety** (Section 4): untrusted input never reaches the Lisp reader; `*read-eval*` stays nil; secrets never reach logs, errors or git.
 7. **Edge cases**: tests cover nil, empty, wrong type, limits, and every condition the contract signals.
 8. **Macros**: the expected and real expansion are in the Handoff; tests show each argument is evaluated once and no user variable is captured.

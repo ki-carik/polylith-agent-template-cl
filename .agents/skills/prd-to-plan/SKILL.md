@@ -34,7 +34,7 @@ List ambiguities, contradictions and missing decisions. Ask the user (one batch 
 
 ## 4. Design the Polylith architecture
 
-- **Components** by responsibility, not by layer: one ASDF system each (`components/<c>/{{top_ns}}.<c>.asd`), code in `core`, public API as the symbols `ifc.lisp` re-exports. Keep domain logic pure and portable (SBCL and ECL); IO, persistence and implementation-specific code sit in their own components behind an `ifc`.
+- **Components** by responsibility, not by layer: one ASDF system each (`components/<c>/{{top_ns}}.<c>.asd`), code in `core`, public API as the symbols `ifc.lisp` re-exports. Keep domain logic pure and portable (every Lisp in `:lisps`); IO, persistence and implementation-specific code sit in their own components behind an `ifc`.
 - **Bases** stay thin: CLI, HTTP server, worker. **Projects**: one per deployable binary.
 - **Web is optional.** Plan a web base only when the PRD has a browser UI; it serves plain JS, HTML and CSS from `bases/<web>/static/`, with no build step.
 - The dependency graph must be acyclic: components depend only on other components' `ifc` packages, never on bases. Draw it.
@@ -48,7 +48,7 @@ List ambiguities, contradictions and missing decisions. Ask the user (one batch 
 `spec/plan.md` (replace the skeleton, keep its section structure):
 - **0. Requirements Traceability** table at the top: `R/N id | requirement (short) | brick(s) | batch`.
 - **1. Product Summary** from the PRD, plus non-goals, constraints and the **Assumptions** list.
-- **2. Workspace**: libraries (Quicklisp project and system names), Lisp versions, `.gitignore` additions.
+- **2. Workspace**: libraries (Quicklisp project and system names; each must load on every Lisp in `:lisps`, which `scripts/init.sh` set: change it only if the PRD needs another), Lisp versions, `.gitignore` additions.
 - **3. Component Contracts**: one subsection per component with its `ifc` exports, lambda lists, argument and return shapes, edge cases (nil, empty, invalid, limits) and conditions, precise enough that a test can be written from the text alone.
 - **4. Bases & Projects**: commands, routes and messages (with exact payload shapes), wiring, configuration as environment variables with defaults.
 - **5. UI** (if any): design tokens, target screen sizes (check 320-430 px wide for phones), every user-facing string in every supported language, ASCII wireframes per screen.
