@@ -26,7 +26,7 @@ Before touching any file in a session:
    - No component or base may EVER use another component's internal `{{top_ns}}.<component>.core` package; use only `{{top_ns}}.<component>.ifc` (no `::` access).
    - Components may depend on other components' `ifc` packages, NEVER on bases. No circular dependencies.
    - Bases are thin entry points wiring transport/UI to component `ifc` functions. Bases have no `ifc` package: nothing depends on a base.
-   - External services (payments, email, third-party APIs) sit behind a component interface with a fake system that `development/` loads, so every batch can be built and tested without credentials (`spec/polylith-guide.md` Section 7).
+   - External services (payments, email, third-party APIs) are three components: `<svc>` (the protocol: generic functions, conditions, `*provider*`), `<svc>-fake` and `<svc>-live` (each a provider class with its methods). Callers depend only on `<svc>`; `development/` loads the fake, deployable projects the live one, never both. So every batch builds and tests without credentials (`spec/polylith-guide.md` Section 7).
 3. **Portability**:
    - Brick code runs on SBCL and ECL.
    - Implementation packages (`sb-*`, `ext:`) only behind `#+sbcl`/`#+ecl` or in a portable library.
@@ -49,7 +49,7 @@ All Common Lisp development MUST be test-first against a fresh Lisp image using 
      It loads the system's dependencies quietly, compiles the system and `<system>/test` from source with every warning and style-warning as a failure, and runs the FiveAM suite `:{{top_ns}}.<brick>`. It prints one line per failure (at most 30) and a summary; the full log is `target/check/<system>.log`.
    - Confirm the new test fails for the expected reason before writing implementation code. For a new brick, first create the `.asd`, thin `ifc.lisp`, and a stub `core.lisp` whose functions return NIL (or a plausible wrong value where NIL would make a shared test helper throw), so each test fails on its own assertion; "system not found" or a compile error is one error for the whole file and is not per-test Red evidence.
    - Tests that run through a shared setup helper often error inside the helper, so their real assertions never fail visibly. For those, add a mutation check after Green: break the rule in `core.lisp`, confirm the matching test fails, record that line, revert.
-   - **Record the Red evidence**: for each new or changed test, keep the test name and the 1-3 key lines of its failing output (`FAIL ...` lines printed by `check.sh`; use `grep -a` when extracting them). It goes into the batch's Executor Notes. A test that never failed proves nothing: if a new test passes on first run, say why (e.g. it pins existing behaviour) or make it stricter until it can fail.
+   - **Record the Red evidence**: for each new or changed test, keep the test name and the 1-3 key lines of its failing output (`FAIL ...` lines printed by `check.sh`; use `grep -a` when extracting them). It goes into the task file's Handoff. A test that never failed proves nothing: if a new test passes on first run, say why (e.g. it pins existing behaviour) or make it stricter until it can fail.
 2. **Green (Minimal Implementation)**:
    - Implement the simplest pure logic that satisfies the tests.
    - Re-run `scripts/check.sh <system>` and `scripts/check.sh <system> --lisp ecl` until both report `ok` with 0 failures and 0 errors.
@@ -60,7 +60,7 @@ All Common Lisp development MUST be test-first against a fresh Lisp image using 
      ```bash
      scripts/gate.sh --release
      ```
-     The first cold run may install/find libraries and take a while; later runs are faster. It runs, failing on the first error: the `.lisp-versions` check, `scripts/poly check`, `scripts/check.sh ws.poly`, `scripts/poly test :all` on SBCL and ECL, `sblint` (when on PATH), the `clfmt` format check (when on PATH; `scripts/gate.sh --fix-format` reformats; skipped with a warning when absent), `node --check` on `bases/*/static/**/*.js` when present, and with `--release` builds every project's binary with SBCL (`asdf:make`). Logs are in `target/gate/`, one line per step in `target/gate/summary.txt`. CI runs the same script on every push, so "gate passed" in your notes must be true.
+     The first cold run may install/find libraries and take a while; later runs are faster. It runs, failing on the first error: the `.lisp-versions` check, `scripts/poly check`, `scripts/check.sh ws.poly`, `scripts/poly test :all` on SBCL and ECL, the `clfmt` format check (when on PATH; `scripts/gate.sh --fix-format` reformats; skipped with a warning when absent), `node --check` on `bases/*/static/**/*.js` when present, and with `--release` builds every project's binary with SBCL (`asdf:make`). Logs are in `target/gate/`, one line per step in `target/gate/summary.txt`. CI runs the same script on every push, so "gate passed" in your notes must be true.
 4. **Real browser check for UI work**: only when the project has a web base. Web code is plain JS/HTML/CSS in `bases/<web>/static/` with no build step. Follow `docs/browser-testing.md` (headless Chromium over CDP) at the phone sizes in Section 6, and stop every browser and server you started when done.
 
 ---

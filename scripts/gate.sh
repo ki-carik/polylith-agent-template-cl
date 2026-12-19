@@ -2,12 +2,13 @@
 # The Clean-Room Pre-Commit Gate: the one command every batch, reviewer, human
 # and CI runs before a commit. Cold processes only; stops at the first failure.
 #
-#   scripts/gate.sh               # versions, poly check/test on SBCL + ECL, lint/format/js
+#   scripts/gate.sh               # versions, poly check/test on SBCL + ECL, format, js
 #   scripts/gate.sh --release     # also build each project's binary (SBCL)
 #   scripts/gate.sh --fix-format  # run clfmt -i on source files, then exit
 #
 # Logs: target/gate/<step>.log; one line per step in target/gate/summary.txt.
-# (sblint and format are skipped, with a warning, when their tools are absent.)
+# (The format step is skipped, with a warning, when clfmt is not on PATH. There is
+# no separate lint step: check.sh already fails on every compiler warning.)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -103,12 +104,6 @@ run_step "poly check" "$LOGS/poly-check.log" scripts/poly check
 run_step "check ws.poly" "$LOGS/check-ws.poly.log" scripts/check.sh ws.poly
 run_step "poly test :all (sbcl)" "$LOGS/poly-test-sbcl.log" scripts/poly test :all
 run_step "poly test :all (ecl)" "$LOGS/poly-test-ecl.log" scripts/poly test :all --lisp ecl
-
-if command -v sblint >/dev/null 2>&1; then
-  run_step "sblint" "$LOGS/sblint.log" sblint components bases development
-else
-  say "skip  sblint  (not on PATH)"
-fi
 
 if command -v clfmt >/dev/null 2>&1; then
   format_log="$LOGS/format.log"

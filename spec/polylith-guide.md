@@ -1,6 +1,6 @@
 # Polylith Guide for Common Lisp (`{{top_ns}}` Workspace)
 
-The Polylith conventions this workspace follows, on SBCL and ECL with ASDF, Qlot and FiveAM.
+The Polylith conventions this workspace follows, on SBCL and ECL with ASDF, Qlot and FiveAM. To set up a new project from the template (tools, `scripts/init.sh`, first gate, agents, planning), follow **Getting started, from step 0** in `README.md`; this guide is about how the code is built.
 
 ---
 
@@ -235,13 +235,13 @@ External libraries are pinned with Qlot: `qlfile` lists Quicklisp projects, `qlf
 | `scripts/poly info` | Table of components, bases, projects and change status. |
 | `scripts/poly map [brick]` | Prints every component's `ifc` exports with lambda lists and docstrings, without opening the brick's files. |
 | `scripts/poly test [:all] [--lisp ecl]` | Runs `check.sh` on the affected systems: bricks changed since the latest `stable-*` tag plus their dependents (all systems if there is no tag or with `:all`). Default SBCL; `--lisp ecl` runs ECL. |
-| `scripts/gate.sh [--release\|--fix-format]` | The Clean-Room Pre-Commit Gate: `.lisp-versions` check, `poly check`, `check.sh ws.poly`, `poly test :all` on SBCL and ECL, `sblint` (when on PATH), `clfmt` format check (when on PATH), `node --check` on `bases/*/static/**/*.js` (when present), and with `--release` builds every project's binary with SBCL. Logs in `target/gate/`, one line per step in `target/gate/summary.txt`. `--fix-format` runs `clfmt -i` on source files and exits. |
+| `scripts/gate.sh [--release\|--fix-format]` | The Clean-Room Pre-Commit Gate: `.lisp-versions` check, `poly check`, `check.sh ws.poly`, `poly test :all` on SBCL and ECL, `clfmt` format check (when on PATH), `node --check` on `bases/*/static/**/*.js` (when present), and with `--release` builds every project's binary with SBCL. Logs in `target/gate/`, one line per step in `target/gate/summary.txt`. `--fix-format` runs `clfmt -i` on source files and exits. |
 | `scripts/lisp.sh <sbcl\|ecl> '<form>'` | Runs one Lisp form in a fresh image with the pinned libraries and every brick registered; reads no init files. Exit 0 when the form returns, 1 when it signals an error. |
 | `scripts/notify.sh "<title>" "<message>" [low\|normal\|critical]` | Tells the person at the keyboard an agent finished or needs them (desktop, terminal bell, optional phone push); never fails or blocks. |
 | `scripts/review-pack.sh <N> [--spec <dir>] [--prefix <word>]` | Writes `target/review/<prefix>-<N>.md`: the task's Contract, Handoff and Review, the diff since before `feat(<prefix>-N)`, the gate summary and `AGENTS.md` Section 7. |
 | `scripts/run-batches.sh <first> [<last>] [--spec <dir>] [--prefix <word>]` | Runs each batch's executor then reviewer unattended via `scripts/agent.sh`, verifies commits, checkboxes and tags, retries/escalates, stops leftover processes and notifies. |
 | `scripts/agent.sh "<tier>" "<prompt>"` | Looks up the tier's agent and model in `scripts/agents.conf` (or `$AGENTS_CONF`) and runs it; `self` means the session itself runs the step. |
-| `scripts/init.sh <project-name> <top-namespace>` | Fills `{{PROJECT_NAME}}`, `{{TOP_NS}}`, `{{top_ns}}` and `{{TOP_NS_PATH}}` everywhere except `README.md` and itself, renames files carrying `{{top_ns}}`, creates gitignored `scripts/agents.conf`, and lists remaining placeholders. Safe to re-run. |
+| `scripts/init.sh <project-name> <top-package>` | Fills `{{PROJECT_NAME}}`, `{{TOP_NS}}`, `{{top_ns}}` and `{{TOP_NS_PATH}}` everywhere except `README.md` and itself, renames files carrying `{{top_ns}}`, creates gitignored `scripts/agents.conf`, and lists remaining placeholders. Safe to re-run. |
 
 ---
 

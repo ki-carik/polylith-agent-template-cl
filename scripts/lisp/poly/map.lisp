@@ -44,9 +44,10 @@
         (*print-circle* nil)
         (*print-readably* nil)
         (*package* (or (symbol-package symbol) *package*)))
-    (if (null lambda-list)
-        "()"
-        (format nil "~a" lambda-list))))
+    ;; The parameters only, without the list's own parentheses: callers print
+    ;; "(name params)". princ, not ~{~}, because a macro lambda list may be dotted.
+    (let ((text (princ-to-string lambda-list)))
+      (if (null lambda-list) "" (subseq text 1 (1- (length text)))))))
 
 (defun doc-first-line (symbol kind)
   (let ((doc (documentation symbol kind)))
@@ -62,12 +63,12 @@
       ((macro-function symbol)
        (let ((lambda-list (format-lambda-list symbol (export-lambda-list symbol)))
              (doc (doc-first-line symbol 'function)))
-         (format nil "  [macro] (~a ~a)~a" name lambda-list
+         (format nil "  [macro] (~a~@[ ~a~])~a" name (and (string/= lambda-list "") lambda-list)
                  (if doc (concatenate 'string "  " doc) ""))))
       ((fboundp symbol)
        (let ((lambda-list (format-lambda-list symbol (export-lambda-list symbol)))
              (doc (doc-first-line symbol 'function)))
-         (format nil "  (~a ~a)~a" name lambda-list
+         (format nil "  (~a~@[ ~a~])~a" name (and (string/= lambda-list "") lambda-list)
                  (if doc (concatenate 'string "  " doc) ""))))
       ((find-class symbol nil) (format nil "  [class] ~a" name))
       ((boundp symbol) (format nil "  [variable] ~a" name))

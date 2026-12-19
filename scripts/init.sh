@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Fills the template placeholders after copying this folder into a new project.
-#   scripts/init.sh <project-name> <top-namespace>
+#   scripts/init.sh <project-name> <top-package>
 #   scripts/init.sh acme-shop acme
 #   scripts/init.sh acme-shop com.acme
 # <project-name>: lowercase, digits and dashes (used for binary, service and AWS names).
-# <top-namespace>: the top package: one or more dot-separated parts of lowercase
+# <top-package>: the prefix of every system and package: one or more dot-separated parts of lowercase
 #   letters/digits, e.g. acme or com.acme (no dashes). Systems are then named
 #   acme.<brick> (components/<brick>/acme.<brick>.asd), packages acme.<brick>.core
 #   and acme.<brick>.ifc.
@@ -12,11 +12,11 @@
 # fill in by hand or during planning. README.md and this script keep their
 # placeholder text: they document the template.
 set -euo pipefail
-NAME="${1:?usage: $0 <project-name> <top-namespace>}"
-NS="${2:?usage: $0 <project-name> <top-namespace>}"
+NAME="${1:?usage: $0 <project-name> <top-package>}"
+NS="${2:?usage: $0 <project-name> <top-package>}"
 [[ "$NAME" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "project-name must match ^[a-z][a-z0-9-]*$" >&2; exit 2; }
 [[ "$NS" =~ ^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$ ]] ||
-  { echo "top-namespace must be dot-separated parts of lowercase letters/digits, e.g. acme or com.acme" >&2; exit 2; }
+  { echo "top-package must be dot-separated parts of lowercase letters/digits, e.g. acme or com.acme" >&2; exit 2; }
 NS_PATH="${NS//.//}" # com.acme -> com/acme (source folders)
 
 # Built from pieces so this file never contains (and never rewrites) the placeholders.

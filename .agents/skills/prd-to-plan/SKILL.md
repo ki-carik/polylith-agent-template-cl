@@ -40,7 +40,7 @@ List ambiguities, contradictions and missing decisions. Ask the user (one batch 
 - The dependency graph must be acyclic: components depend only on other components' `ifc` packages, never on bases. Draw it.
 - **Contracts**: exported symbols, lambda lists, CLOS classes and generic functions, and conditions with their slots. Validate at the edges with `check-type` and your own conditions.
 - **Libraries**: few and boring. Do not guess names or versions: check the Quicklisp project exists (`qlot add <name>` in a scratch copy, or the dist's `releases.txt`) and that it loads on ECL as well as SBCL. Pin them in the plan; Batch 1 adds them to `qlfile`.
-- **External services** (payments, email, third-party APIs): an `ifc` with a fake system the development project loads, and a live system only the deployable project loads.
+- **External services** (payments, email, third-party APIs): three components, as in `spec/polylith-guide.md` Section 7: `<svc>` (the protocol: generic functions, conditions, `*provider*`), `<svc>-fake` and `<svc>-live`. Callers depend only on `<svc>`; the development project loads the fake, deployable projects the live one.
 - **Security and safety by default**, whatever the PRD forgets: untrusted input is size-capped and parsed as JSON (never with the Lisp reader; `*read-eval*` nil everywhere), server-authoritative rules, secrets from the environment compared in constant time, rate limits on anything guessable, no secrets or other users' data in responses or logs.
 
 ## 5. Write the spec
@@ -63,7 +63,7 @@ The workspace skeleton already exists and passes `scripts/gate.sh`. Keep Batch 1
 2. state and persistence components,
 3. bases and the deployable projects (with an end-to-end smoke test in `development/`),
 4. the web base and its pages, screen by screen, if there is UI,
-5. integrations, each in its own batch: first the `ifc` plus the fake system, buildable now; the live system in a later batch gated on the owner having credentials,
+5. integrations, each in its own batch: first the protocol component plus its fake, buildable now; the live component in a later batch gated on the owner having credentials,
 6. a final batch: end-to-end verification (real browsers at the target sizes if there is UI), README, a release build, removing the `hello` example bricks, and deployment: adapt `extras/deploy-ec2` (written for a JVM jar: run the project binary instead) and list every environment variable in `spec/plan.md` 4, or delete `extras/` when the plan hosts elsewhere.
 
 Each batch is a task file `spec/batches/NN-<slug>.md` written from `TEMPLATE.md`, plus a tracker row in `spec/batches.md`:

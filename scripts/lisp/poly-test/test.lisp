@@ -164,3 +164,8 @@
              (is (stringp v))
              (is (search "components/hello/:1: system-name: " (or v "")))))
       (cleanup root))))
+
+(test map-prints-each-function-as-a-call-form
+  (is (member "  (greet name)  Return a greeting for NAME."
+              (ws.poly:map-ifc (fixture "clean") "hello")
+              :test #'string=)))
