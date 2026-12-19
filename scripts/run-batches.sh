@@ -79,6 +79,7 @@ cleanup() { # stop what a step left running, by its own PID files only
 
 run_agent() { # <batch> <step> <try> <tier> <instruction> -> agent's exit code
   local log="$RUNS/$PREFIX-$1-$2-$3.log"
+  mkdir -p "$RUNS" # an agent may have deleted target/ while cleaning up
   say "batch $1 $2 (try $3, $4): log $log"
   NOTIFY_QUIET=1 timeout --kill-after=60 "$TIMEOUT" \
     scripts/agent.sh "$4" "$5" >"$log" 2>&1 </dev/null
