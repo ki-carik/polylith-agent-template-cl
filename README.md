@@ -177,6 +177,7 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 
 - **Read the result:** `git log --oneline`, then each task file's **Review notes**, especially "Open for the product owner".
 - **Push when you're happy.** CI (`.github/workflows/ci.yml`) runs the same gate on every push. Batches never push or deploy.
+- **Deploy, if you want a server on AWS:** follow `extras/deploy-ec2/README.md` (one EC2 instance, HTTPS, deploys with one command). Delete `extras/` if you host elsewhere.
 - **Add a feature:** run the `plan-batch` workflow (`/plan-batch add CSV export`), then `scripts/run-batches.sh N`.
 - **Change the PRD:** edit `prd.md` and run `prd-to-plan` again. It adds batches only for what changed.
 
@@ -209,7 +210,7 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 | `.github/workflows/ci.yml` | Runs `scripts/gate.sh --release` on every push and pull request. |
 | `CLAUDE.md`, `.gemini/settings.json`, `.claude/` | Point agents whose rules file is not `AGENTS.md` at it; skill symlinks; notification hooks. |
 | `docs/browser-testing.md`, `scripts/browser/cdp.mjs` | Headless Chromium checks for a web UI (phone sizes, taps, clipping, console errors). Only needed with a web base. |
-| `extras/deploy-ec2/` | Optional deploy kit: one small EC2 instance, Caddy HTTPS, SSM deploys. Written for a JVM jar: adapt it to run your project binary. |
+| `extras/deploy-ec2/` | Optional deploy kit: one small x86_64 EC2 instance running your server project's SBCL binary (built in an Amazon Linux 2023 container, so it runs there), Caddy HTTPS, SSM deploys, settings in Parameter Store. |
 
 Web is optional: a browser UI is plain JS/HTML/CSS in `bases/<web>/static/` with no build step, and the JS check, `AGENTS.md` Section 6 and `docs/browser-testing.md` apply only when such a base exists.
 

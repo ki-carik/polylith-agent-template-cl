@@ -86,5 +86,5 @@ Package: `{{top_ns}}.{{name}}.ifc` (system `{{top_ns}}.{{name}}`)
 
 ## 6. Operations
 
-- Hosting: {{where and how; see extras/deploy-ec2 in the template for one option (adapt it to run the project binary)}}.
+- Hosting: {{where and how; extras/deploy-ec2 is one option: one EC2 instance running the server project's SBCL binary}}.
 - Data that must survive restarts and how it is backed up: {{...}}.

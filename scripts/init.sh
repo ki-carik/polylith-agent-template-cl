@@ -8,7 +8,7 @@
 #   letters/digits, e.g. acme or com.acme (no dashes). Systems are then named
 #   acme.<brick> (components/<brick>/acme.<brick>.asd), packages acme.<brick>.core
 #   and acme.<brick>.ifc.
-# Remaining placeholders (e.g. MAIN_NS, DOMAIN) are listed at the end for you to
+# Remaining placeholders (e.g. SERVER_PROJECT, DOMAIN) are listed at the end for you to
 # fill in by hand or during planning. README.md and this script keep their
 # placeholder text: they document the template.
 set -euo pipefail

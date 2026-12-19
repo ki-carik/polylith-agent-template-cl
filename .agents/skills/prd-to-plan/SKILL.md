@@ -64,7 +64,7 @@ The workspace skeleton already exists and passes `scripts/gate.sh`. Keep Batch 1
 3. bases and the deployable projects (with an end-to-end smoke test in `development/`),
 4. the web base and its pages, screen by screen, if there is UI,
 5. integrations, each in its own batch: first the protocol component plus its fake, buildable now; the live component in a later batch gated on the owner having credentials,
-6. a final batch: end-to-end verification (real browsers at the target sizes if there is UI), README, a release build, removing the `hello` example bricks, and deployment: adapt `extras/deploy-ec2` (written for a JVM jar: run the project binary instead) and list every environment variable in `spec/plan.md` 4, or delete `extras/` when the plan hosts elsewhere.
+6. a final batch: end-to-end verification (real browsers at the target sizes if there is UI), README, a release build, removing the `hello` example bricks, and deployment: set up `extras/deploy-ec2` (fill `{{SERVER_PROJECT}}`, `{{AWS_REGION}}`, `{{DOMAIN}}`; the server listens on `$PORT` and its entry point blocks while it runs) and list every environment variable in `spec/plan.md` 4, or delete `extras/` when the plan hosts elsewhere.
 
 Each batch is a task file `spec/batches/NN-<slug>.md` written from `TEMPLATE.md`, plus a tracker row in `spec/batches.md`:
 - **One session of work**: 1-3 bricks or one vertical slice, independently testable, ending in a commit. Split anything bigger.

@@ -1,4 +1,4 @@
-# Automatic HTTPS (Let's Encrypt) in front of the JVM server on 127.0.0.1:8080.
+# Automatic HTTPS (Let's Encrypt) in front of the app on 127.0.0.1:8080.
 # Caddy replaces any client-sent X-Forwarded-For with the real client IP, so an
 # app that trusts the LAST X-Forwarded-For hop gets the real address. Keep the
 # DNS record "DNS only" (no CDN proxy) or configure trusted_proxies for it.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs ON the instance (as root, via SSM) for every deploy: installs the jar,
+# Runs ON the instance (as root, via SSM) for every deploy: installs the binary,
 # Caddy config and systemd units uploaded by deploy.sh, renders
 # /etc/<app>/env from SSM Parameter Store, restarts, and health-checks.
 # Never prints setting values (secrets live there).
@@ -18,7 +18,7 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 
 cloud-init status --wait >/dev/null || true # first deploy: wait for bootstrap.sh
 
-install -o root -g root -m 644 "$SRC/$APP.jar" "/opt/$APP/$APP.jar"
+install -o root -g root -m 755 "$SRC/$APP" "/opt/$APP/$APP"
 install -o root -g root -m 644 "$SRC/Caddyfile" /etc/caddy/Caddyfile
 install -o root -g root -m 644 "$SRC/caddy.service" /etc/systemd/system/caddy.service
 install -o root -g root -m 644 "$SRC/app.service" "/etc/systemd/system/$APP.service"
