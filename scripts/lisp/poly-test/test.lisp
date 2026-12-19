@@ -130,3 +130,37 @@
            (is (equal all (ws.poly:affected-systems root t))))
       (ignore-errors
         (uiop:delete-directory-tree root :validate t :if-does-not-exist :ignore)))))
+
+;;; Review additions
+
+(defun cleanup (root)
+  (ignore-errors (uiop:delete-directory-tree root :validate t :if-does-not-exist :ignore)))
+
+(test affected-systems-sees-a-file-moved-out-of-a-component
+  (let ((root (make-temp-repo "comments")))
+    (unwind-protect
+         (progn
+           (run-git root "tag" "stable-x")
+           (run-git root "mv" "components/hello/src/core.lisp" "components/a/src/moved.lisp")
+           (is (member "fx.hello" (ws.poly:affected-systems root nil) :test #'string=)))
+      (cleanup root))))
+
+(test asd-naming-a-package-that-is-not-loaded-is-readable
+  (let ((root (make-temp-repo "clean")))
+    (unwind-protect
+         (progn
+           (append-line (merge-pathnames "components/hello/fx.hello.asd" root)
+                        "(defparameter *x* (not-loaded-pkg:thing 1 'other-pkg::sym))")
+           (is (null (handler-case (ws.poly:check-workspace root)
+                       (error (e) (list (princ-to-string e)))))))
+      (cleanup root))))
+
+(test brick-without-asd-is-reported
+  (let ((root (make-temp-repo "clean")))
+    (unwind-protect
+         (progn
+           (delete-file (merge-pathnames "components/hello/fx.hello.asd" root))
+           (let ((v (violation-for root "system-name")))
+             (is (stringp v))
+             (is (search "components/hello/:1: system-name: " (or v "")))))
+      (cleanup root))))

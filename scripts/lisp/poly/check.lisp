@@ -86,6 +86,10 @@
 
 (defun check-system-names (workspace)
   (loop for unit in (workspace-units workspace)
+        when (null (remove-if #'sys-form-test-p (ws-unit-forms unit)))
+          collect (violation (ws-unit-relative-dir unit) 1 "system-name"
+                             (format nil "~a has no <system>.asd defining a system"
+                                     (ws-unit-name unit)))
         append (loop for form in (ws-unit-forms unit)
                      when (not (sys-form-test-p form))
                        append (let ((problems (system-name-problems workspace form)))

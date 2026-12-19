@@ -61,8 +61,52 @@
              (t (incf pos))))))
       (t (return pos)))))
 
+(defun copy-delimited (text i n close)
+  "Index after the CLOSE-delimited run starting at I (a backslash escapes)."
+  (incf i)
+  (loop while (and (< i n) (char/= (char text i) close))
+        do (incf i (if (and (char= (char text i) #\\) (< (1+ i) n)) 2 1)))
+  (min n (1+ i)))
+
+(defun token-end (text i n)
+  (loop while (and (< i n)
+                   (not (member (char text i)
+                                '(#\Space #\Tab #\Newline #\Return #\Page
+                                  #\( #\) #\' #\" #\` #\, #\;))))
+        do (incf i))
+  i)
+
+(defun unqualified-token (token)
+  "TOKEN without a package prefix: pkg:sym and pkg::sym become sym."
+  (let ((pos (position #\: token :from-end t)))
+    (if (and pos (> pos 0) (< pos (1- (length token)))
+             (char/= (char token 0) #\#) (char/= (char token 0) #\:))
+        (subseq token (1+ pos))
+        token)))
+
+(defun drop-package-prefixes (text)
+  "TEXT with the package prefix removed from each symbol outside strings and
+comments, so the reader never needs the packages a workspace file mentions.
+Only characters within a line are removed: line numbers do not change."
+  (let ((n (length text)) (i 0))
+    (with-output-to-string (out)
+      (loop while (< i n) do
+        (let* ((ch (char text i))
+               (next (if (< (1+ i) n) (char text (1+ i)) #\Nul))
+               (end (cond ((char= ch #\;) (or (position #\Newline text :start i) n))
+                          ((char= ch #\") (copy-delimited text i n #\"))
+                          ((and (char= ch #\#) (char= next #\|))
+                           (let ((close (search "|#" text :start2 (+ i 2))))
+                             (if close (+ close 2) n)))
+                          ((and (char= ch #\#) (char= next #\\)) (min n (+ i 3)))
+                          ((token-end text i n))))
+               (end (max end (1+ i)))
+               (piece (subseq text i end)))
+          (write-string (if (find ch ";\"#") piece (unqualified-token piece)) out)
+          (setf i end))))))
+
 (defun read-forms-with-lines (path)
-  (let* ((text (read-file-text path))
+  (let* ((text (drop-package-prefixes (read-file-text path)))
          (len (length text))
          (eof (gensym "EOF"))
          (forms '()))

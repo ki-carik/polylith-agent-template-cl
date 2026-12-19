@@ -22,7 +22,7 @@
 
 (defun git-changed-files (root tag)
   (multiple-value-bind (diff-out diff-code)
-      (run-git root "diff" "--name-only" tag)
+      (run-git root "diff" "--name-only" "--no-renames" tag)
     (if (not (zerop diff-code))
         (values nil nil)
         (multiple-value-bind (untracked-out untracked-code)

@@ -77,8 +77,15 @@
         (uiop:quit 1)))))
 
 (defun main ()
-  (let* ((args (env-args))
-         (command (pop args))
+  (handler-case (run (env-args))
+    (error (e)
+      (format *error-output* "poly: ERROR: ~a~%"
+              (substitute #\Space #\Newline (princ-to-string e)))
+      (finish-output *error-output*)
+      (uiop:quit 1))))
+
+(defun run (args)
+  (let* ((command (pop args))
          (root (uiop:getcwd)))
     (cond
       ((string-equal command "check") (cmd-check root))

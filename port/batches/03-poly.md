@@ -72,7 +72,10 @@ Failing tests to start from (suite `:ws.poly`; fixtures under `scripts/lisp/poly
 
 ## Review notes
 
-- Verified:
-- Defects fixed:
-- Gate:
-- Open for the product owner:
+- Verified: each rule against my own broken copies of the `clean` fixture: boundary (mixed case, `:pkg` keyword, `pkg::sym`, a nested `<brick>.sub.ifc`, a leak from `development`) reported once per token with the right file and line; `#:fx.hello.ifc` and a brick's own `core` in its own tests, strings and comments not reported; a base dependency through a `/test` system reported with its cycle; `affected-systems` after a component or base edit gives the dependents the Review list names; `scripts/poly info` shows no fixture systems; `scripts/poly check` loads no brick code.
+- Defects fixed (test-first, Red then Green; suite 27 -> 31 checks):
+  1. A `.asd` naming a package the tool had not loaded (e.g. `(fiveam:run! ...)`) crashed `poly check` with a backtrace. Red: `ASD-NAMING-A-PACKAGE-THAT-IS-NOT-LOADED-IS-READABLE ... "Package NOT-LOADED-PKG does not exist."`. Fix: `drop-package-prefixes` in `util.lisp` (line numbers unchanged); `main` now prints one `poly: ERROR:` line and exits 1 on any other read error (checked with `#.(...)`).
+  2. A file moved out of a component (`git mv`) listed only its new path, so the old component was missed by `affected-systems`. Red: `AFFECTED-SYSTEMS-SEES-A-FILE-MOVED-OUT-OF-A-COMPONENT: (MEMBER "fx.hello" ...) was NIL`. Fix: `git diff --no-renames`.
+  3. A brick directory with no `.asd` was invisible, so `poly check` said ok. Red: `BRICK-WITHOUT-ASD-IS-REPORTED: V evaluated to NIL`. Fix: reported as `system-name` with line 1.
+- Gate: `scripts/gate.sh --release` passed from a cold shell after the fixes (poly check, check ws.poly, 4 systems, release build); `scripts/check.sh ws.poly --lisp ecl` passed (31 checks).
+- Open for the product owner: removing qlot's `project-system-searcher` in `workspace.lisp` is a global bootstrap change (the contract only asked for `:directory`); it is what keeps fixture `.asd` files hidden, and the gate shows libraries still resolve. `drop-package-prefixes` does not follow nested `#| |#` comments in `.asd` files. Changes to `scripts/check.sh` or `qlfile` do not count as "all" (the contract lists only `qlfile.lock`, `workspace.sexp`, `scripts/lisp/`).
