@@ -19,3 +19,10 @@
 tier.lower-tier model=self
 tier.mid-tier model=self
 tier.higher-tier model=self
+
+# ---- Notifications: scripts/notify.sh ----
+# Desktop notifications need nothing here. For a push to your phone, install the
+# ntfy app, subscribe to a long random topic, and set it below. Messages carry only
+# a batch number and a status, but they do leave this machine.
+# notify.ntfy_topic=<long-random-topic>
+# notify.ntfy_server=https://ntfy.sh

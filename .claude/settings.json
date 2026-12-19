@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/notify.sh 'Agent finished' 'Your turn' normal",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/notify.sh 'Agent needs you' 'Waiting for an answer or a permission' critical",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

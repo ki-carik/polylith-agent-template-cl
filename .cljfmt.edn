@@ -1,3 +1,0 @@
-;; clojure -M:fmt check|fix  (scripts/gate.sh runs `check`; fix with `scripts/gate.sh --fix-format`)
-{:sort-ns-references? true
- :remove-multiple-non-indenting-spaces? true}

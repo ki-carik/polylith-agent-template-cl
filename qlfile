@@ -1,0 +1,6 @@
+# Libraries for every brick. Versions are pinned in qlfile.lock: after editing
+# this file run `qlot install` and commit both files. Scripts load .qlot/setup.lisp,
+# so nothing outside this workspace (~/quicklisp, ~/common-lisp) is used.
+ql fiveam
+# swank comes from the slime release (scripts/repl.sh, for editors)
+ql slime

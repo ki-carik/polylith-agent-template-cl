@@ -36,12 +36,21 @@ workflow does the step:
    Then check that the `review(batch-N)` commit landed and `Reviewed` is ticked.
 
 3. After each step, check for leftovers the step started and stop them by their own
-   identifiers: an nREPL it launched (`scripts/nrepl.sh stop`), a dev or jar server, and headless browsers (match
+   identifiers: a Swank server it launched (`scripts/repl.sh stop`), a dev server or a built binary, and headless browsers (match
    the profile path, e.g. `pgrep -f "user-data-dir=<path>"`; the real Chromium process is
    `/usr/lib/chromium/chromium`, so a pattern starting with `chromium` misses it).
    Never stop processes you cannot tie to the step.
 
-4. Go to the next batch.
+4. Notify the person: `scripts/notify.sh "Batch N reviewed" "<one-line result>" normal`.
+   Then go to the next batch.
+
+Whenever you stop to wait for the person (a batch failed after escalation, a review
+could not fix it, a decision only they can make), first run
+`scripts/notify.sh "Batch N needs you" "<what is blocked>" critical`. When the range
+is done, run `scripts/notify.sh "Batches N-M done" "<passed/failed counts>" normal`.
+Keep every message to batch numbers and a status: no code, paths or secrets, since a
+phone push leaves the machine. Run each agent with `NOTIFY_QUIET=1` in its
+environment, so only this workflow notifies.
 
 Stop and report back if a batch still fails after escalation, the review can't fix it,
 or any command errors (for example `agent.sh: Permission denied` means it lost its

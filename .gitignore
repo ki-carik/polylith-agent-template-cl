@@ -1,17 +1,13 @@
-# nREPL / Clojure tooling
-.nrepl-port
-.nrepl-pid
-.cpcache/
-.calva/
-.lsp/.cache/
-.clj-kondo/.cache/
+# Lisp tooling
+.qlot/
+*.fasl
+*.fas
 target/
+.swank-port
+.swank-pid
 
-# ClojureScript / NPM
-.shadow-cljs/
-node_modules/
-# compiled browser bundle (adjust to your shadow-cljs :output-dir)
-bases/*/resources/public/js/
+# Built project binaries (scripts/gate.sh --release)
+projects/*/bin/
 
 # Local data written by the app (never commit user or paid data)
 data/

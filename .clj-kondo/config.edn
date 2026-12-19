@@ -1,8 +1,0 @@
-;; Library configs imported by `scripts/gate.sh` (clj-kondo --copy-configs) land
-;; in .clj-kondo/imports and are picked up automatically; commit them.
-{:output {:linter-name true}
- :linters {:refer-all {:level :warning}
-           :shadowed-var {:level :warning}
-           :unused-referred-var {:level :warning}
-           :single-key-in {:level :warning}
-           :redundant-fn-wrapper {:level :warning}}}

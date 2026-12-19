@@ -1,0 +1,3 @@
+# Lisp implementations this workspace is built and tested with. CI installs these.
+sbcl 2.6.10
+ecl 26.5.5
