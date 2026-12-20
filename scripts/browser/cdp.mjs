@@ -80,11 +80,12 @@ export async function openPage(cdp, { width = 390, height = 844, mobile = true, 
   // Elements under `selector` that are clipped, overflow the viewport, or are below 44x44.
   const layoutProblems = (selector) =>
     ev(`(() => [...document.querySelectorAll(${JSON.stringify(selector)})].map(e => {
+      if (e.getClientRects().length === 0) return null; // hidden (display: none): not laid out
       const r = e.getBoundingClientRect();
       return { text: e.innerText.replace(/\\s+/g, ' ').trim().slice(0, 40), w: Math.round(r.width), h: Math.round(r.height),
         clipped: e.scrollWidth > e.clientWidth + 1, offscreen: r.right > innerWidth + 0.5 || r.left < -0.5,
         small: (e.matches('button, a, input, [role=button]') && (r.width < 44 || r.height < 44)) };
-    }).filter(x => x.clipped || x.offscreen || x.small))()`);
+    }).filter(x => x && (x.clipped || x.offscreen || x.small)))()`);
   const consoleErrors = () =>
     events
       .filter((e) => e.sessionId === s || !e.sessionId)

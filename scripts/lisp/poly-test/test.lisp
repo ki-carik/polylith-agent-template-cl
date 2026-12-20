@@ -196,3 +196,38 @@
                (is (equal all (ws.poly:affected-systems root nil)) "after changing ~a" file)
                (delete-file path))))
       (cleanup root))))
+
+;;; Bases have no ifc: development/ and projects/ wire them through their core
+;;; package. Components and bases still may not use another component's core.
+
+(test development-may-use-a-base-package
+  (let ((root (make-temp-repo "clean")))
+    (unwind-protect
+         (progn
+           (append-line (merge-pathnames "development/src/dev.lisp" root)
+                        "(defun wire () (fx.hello-cli.core:main))")
+           (is (null (handler-case (ws.poly:check-workspace root)
+                       (error (e) (list (princ-to-string e)))))))
+      (cleanup root))))
+
+(test development-still-may-not-use-a-component-core
+  (let ((root (make-temp-repo "clean")))
+    (unwind-protect
+         (progn
+           (append-line (merge-pathnames "development/src/dev.lisp" root)
+                        "(defun leak () (fx.hello.core:greet \"x\"))")
+           (is (stringp (violation-for root "boundary"))))
+      (cleanup root))))
+
+(test project-may-use-a-base-package
+  (let ((root (make-temp-repo "clean")))
+    (unwind-protect
+         (progn
+           (let ((path (merge-pathnames "projects/hello-cli/src/main.lisp" root)))
+             (ensure-directories-exist path)
+             (with-open-file (out path :direction :output :if-exists :supersede
+                                       :if-does-not-exist :create)
+               (write-line "(defun wire () (fx.hello-cli.core:main))" out)))
+           (is (null (handler-case (ws.poly:check-workspace root)
+                       (error (e) (list (princ-to-string e)))))))
+      (cleanup root))))

@@ -126,6 +126,10 @@
           (append (workspace-components workspace)
                   (workspace-bases workspace))))
 
+(defun component-bricks (workspace)
+  (mapcar (lambda (unit) (string-downcase (ws-unit-name unit)))
+          (workspace-components workspace)))
+
 (defun scan-file-violations (root own-brick bricks top file)
   (let ((rel (relative-path root file))
         (tokens (scan-tokens-with-lines (strip-lisp (read-file-text file)))))
@@ -143,5 +147,8 @@
     (loop for unit in (workspace-units workspace)
           for own = (when (member (ws-unit-kind unit) '(:component :base))
                       (string-downcase (ws-unit-name unit)))
+          ;; Bases have no ifc, so development/ and projects/ (OWN is nil) wire them
+          ;; through their core package; there only a component's core is a leak.
+          for unit-bricks = (if own bricks (component-bricks workspace))
           append (loop for file in (list-lisp-files (ws-unit-dir unit))
-                       append (scan-file-violations root own bricks top file)))))
+                       append (scan-file-violations root own unit-bricks top file)))))
