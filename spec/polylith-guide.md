@@ -25,7 +25,9 @@ The Polylith conventions this workspace follows, on the Lisps in `:lisps` (SBCL,
 │   ├── review-pack.sh           ; The one file a reviewer starts from
 │   ├── run-batches.sh           ; Run executors and reviewers unattended
 │   ├── agent.sh                 ; Map a tier to a headless agent CLI (scripts/agents.conf)
+│   ├── lisps.sh                 ; The Lisps in :lisps, as every script reads them
 │   ├── init.sh                  ; Fill the template placeholders in a new project
+│   ├── template-update.sh       ; Merge later template fixes into this project
 │   ├── browser/cdp.mjs          ; Headless Chromium driver (web bases only)
 │   └── lisp/                    ; workspace bootstrap and the poly tool
 ├── development/                 ; The development project: every brick in one image

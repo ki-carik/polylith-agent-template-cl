@@ -172,10 +172,10 @@ Open your strongest agent in the repo and run the `prd-to-plan` workflow: type `
 - reads the PRD and asks only about decisions that change scope, cost or behaviour, recording everything else as assumptions;
 - designs the bricks, picks and pins the libraries, and writes `spec/plan.md` with a requirements-to-batch table;
 - fills `AGENTS.md` Sections 4 and 6;
-- writes one task file per batch in `spec/batches/` and a row per batch in `spec/batches.md`;
+- writes one task file per batch in `spec/batches/` and a row per batch in `spec/batches.md`, keeping each batch to about 800 changed lines at most (bigger ones cost far more; see "Lessons baked in");
 - commits `docs(spec): ...`.
 
-Read `spec/plan.md` and a few task files before going on: this is the cheapest moment to change your mind.
+Read `spec/plan.md` and a few task files before going on: this is the cheapest moment to change your mind. Split any batch that looks big.
 
 ### Step 8: build
 
@@ -183,7 +183,7 @@ Read `spec/plan.md` and a few task files before going on: this is the cheapest m
 scripts/run-batches.sh 1 6            # or, inside an agent: /run-batches 1 6
 ```
 
-For each batch:
+Each agent reads `AGENTS.md`, its task file and only the files the task lists, and looks APIs up with `scripts/poly map` instead of opening bricks. For each batch:
 - an executor agent builds it test-first, passes the gate, fills the task file's **Handoff**, ticks `Executed` and commits `feat(batch-N)`;
 - a reviewer agent starts fresh from `scripts/review-pack.sh N`, attacks the change, fixes what it finds, ticks `Reviewed`, commits `review(batch-N)` and tags `stable-batch-N`.
 
@@ -210,6 +210,8 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 | `scripts/lisp.sh <sbcl\|ecl> '<form>'` | Runs one form in a fresh Lisp with the workspace set up. |
 | `scripts/run-batches.sh N [M]`, `scripts/review-pack.sh N` | The unattended execute-then-review loop, and the reviewer's one-file starting point. |
 | `scripts/notify.sh "<title>" "<message>"` | Desktop notification, terminal bell, optional phone push. |
+| `scripts/lisps.sh [--default]` | The Lisps in `:lisps` (or the first one), as every script reads them. |
+| `scripts/template-update.sh [--from <url\|path>]` | Brings later template fixes into your project, keeping your edits (see "Updating from the template"). |
 
 ## Updating from the template
 
@@ -227,6 +229,7 @@ Each owned file gets a three-way merge between the template commit you started f
 | Path | What it is |
 |---|---|
 | `workspace.sexp`, `qlfile`, `qlfile.lock`, `.lisp-versions` | Workspace metadata (top package, `ifc`, Lisps, projects), pinned libraries, pinned Lisp versions. |
+| `.template-version` | Written by `init.sh`: the template's source and commit plus your names, for `scripts/template-update.sh`. |
 | `components/hello/`, `bases/hello-cli/`, `projects/hello-cli/` | The reference example: a component whose `ifc.lisp` is only a re-exporting `defpackage`, a CLI base, and the project that builds it into a binary. |
 | `development/` | Every brick in one system (fakes for external services) and `src/dev.lisp`, a small start/stop lifecycle for REPL work, with tests. |
 | `scripts/` | The commands above, `scripts/lisp/workspace.lisp` (bootstrap for every Lisp process), `scripts/lisp/poly/` (the `poly` tool and its tests), `agent.sh` and `agents.conf.example` (tier to agent mapping), `init.sh`, `template-update.sh`. |
@@ -258,6 +261,8 @@ On Windows, clone with symlinks enabled (`git config --global core.symlinks true
 - **Reviews pay for themselves.** Reviewers regularly find real defects in green batches: a rate limit bypassable with one header, state changed in memory when the disk write failed, a CI workflow that could never have found its own compiler.
 - **Ask for proof of Red.** One commit per batch hides whether tests came first, so executors record each new test's `FAIL` line from `scripts/check.sh` in the Handoff, and reviewers check it (and break the code to confirm when it is missing). A test that never failed proves nothing.
 - **Compiler warnings are failures.** An undefined function or variable is usually a misspelled or invented symbol; `check.sh` stops on it before a test runs.
+- **Small batches are much cheaper.** Every agent turn re-sends the whole context, so cost grows far faster than size. In a 22-batch project, the four batches over 1,500 changed lines used about half of all tokens; batches of 600-1,000 lines cost a fraction each. The planning workflows aim for at most about 800.
+- **Agents read only what their task lists.** When the rules said "read the guide and the plan first", most runs did, whole, and carried them for every later turn (5-9% of all tokens). Task files now quote the contract and name the sections to read.
 - **Name things exactly in task files.** Task files that list the files, functions and edge cases to read and test produce far better batches than ones that describe intent, and they keep each agent from scanning the whole repository.
 - **Test in a real browser, on the release build, at 320-430px, in every language** when there is a UI. Unit tests miss layout bugs.
 - **Leftover processes** (Swank servers, dev servers, headless browsers) pile up unless every step stops what it started, by its PID file, never by a pattern.
