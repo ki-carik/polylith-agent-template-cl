@@ -37,7 +37,8 @@ done
 meta() { [ -f .template-version ] && awk -v k="$1" '$1 == k { print $2; exit }' .template-version || true; }
 [ -n "$FROM" ] || FROM="$(meta source)"
 [ -n "$FROM" ] || { echo "No template source: pass --from <url|path> (no .template-version here)." >&2; exit 2; }
-[ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first: the update must be reviewable on its own." >&2; exit 2; }
+# The script itself may be new and uncommitted: older projects copy it in first.
+[ -z "$(git status --porcelain -- . ':!scripts/template-update.sh')" ] || { echo "Commit or stash your changes first: the update must be reviewable on its own." >&2; exit 2; }
 
 # The project's names, to fill the template's placeholders before comparing.
 NAME="$(meta project-name)"

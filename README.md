@@ -222,7 +222,7 @@ scripts/template-update.sh                  # from the source and commit in .tem
 scripts/template-update.sh --from ../polylith-agent-template-cl   # another location (path or URL)
 ```
 
-Each owned file gets a three-way merge between the template commit you started from, the newer template and your copy, with your project name and top package filled in first. So your own edits (a planned product rule in `AGENTS.md`, a tweak to `gate.sh`) are kept, and a line both sides changed is marked `<<<<<<< yours ... >>>>>>> template` for you to resolve. It needs a clean working tree, commits nothing and updates `.template-version`; then `git diff`, resolve conflicts, `scripts/gate.sh --release`, commit. Projects without `.template-version` (made before it existed) need `--from`; the script then finds the template commit that best matches your first commit.
+Each owned file gets a three-way merge between the template commit you started from, the newer template and your copy, with your project name and top package filled in first. So your own edits (a planned product rule in `AGENTS.md`, a tweak to `gate.sh`) are kept, and a line both sides changed is marked `<<<<<<< yours ... >>>>>>> template` for you to resolve. It needs a clean working tree, commits nothing and updates `.template-version`; then `git diff`, resolve conflicts, `scripts/gate.sh --release`, commit. Projects without `.template-version` (made before it existed) first copy `scripts/template-update.sh` from the template, then run it with `--from`; it finds the template commit that best matches your first commit.
 
 ## What is inside
 
