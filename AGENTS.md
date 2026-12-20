@@ -4,13 +4,15 @@ Read this entire file before writing or reviewing ANY code in this repository.
 
 ---
 
-## 1. Mandatory Pre-Flight Checklist
+## 1. Before You Start
 
-Before touching any file in a session:
-1. Read `AGENTS.md` (this file) and `spec/polylith-guide.md`.
-2. Read the assigned batch specification in `spec/plan.md` and `spec/batches.md`.
-3. Inspect the existing `workspace.sexp`, `qlfile`/`qlfile.lock`, `.lisp-versions`, and any referenced component `.asd`/`ifc` files, so you NEVER guess system names, package names, lambda lists, or library versions.
-4. Stay strictly within your assigned batch scope. Do not implement future batches early or refactor unrelated bricks.
+In a batch (executor or reviewer):
+1. Read your task file (`spec/batches/NN-<slug>.md`; a reviewer starts from its review pack) and only the files its **Read only** list names. The task quotes its contract, so open `spec/plan.md` or `spec/polylith-guide.md` only where the task lists them.
+2. Look things up instead of reading bricks: `scripts/poly map [brick]` prints public APIs with lambda lists and docstrings, `scripts/poly info` the dependency graph. NEVER guess a system name, package, lambda list or library version: look it up (`workspace.sexp`, `qlfile`, the `.asd`).
+3. Do not read library sources (`.qlot/`) or the web unless the task says so. If something you need is missing from the task, say so in the Handoff.
+4. Stay strictly within your batch's scope. Do not implement future batches early or refactor unrelated bricks.
+
+Planning (`prd-to-plan`, `plan-batch`) reads `spec/plan.md` and the guide as its workflow file says. Outside batches, `spec/polylith-guide.md` is the reference for how bricks are built.
 
 ---
 

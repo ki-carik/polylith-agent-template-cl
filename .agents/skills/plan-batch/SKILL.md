@@ -36,6 +36,13 @@ is in it or named in its **Read only** list, so it never scans the repository.
    - **Review**: the risky edge cases the reviewer must attack, each with its expected
      result as written in `spec/plan.md`.
    - Leave **Handoff** and **Review notes** as the template's empty lists.
+   - **Size**: aim for at most about 800 changed lines (code and tests; lockfiles and
+     test fixtures do not count), and split anything you expect to pass about 1,000, e.g.
+     a server's API, then its UI, then the wiring. Every agent turn re-sends the whole
+     context, so cost grows much faster than size: in one project, the four batches over
+     1,500 lines used about half of all tokens. When the change is bigger, plan it as
+     several consecutive batches (each its own task file and tracker row), each testable
+     on its own.
 6. Add the tracker row to `spec/batches.md`: number, link to the task file, executor
    tier, reviewer tier, `[ ]`, `[ ]`. Tiers: `lower-tier model` for mechanical work that
    copies an existing pattern, `mid-tier model` for ordinary TDD work, `higher-tier
