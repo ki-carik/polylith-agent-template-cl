@@ -81,6 +81,19 @@ if [ "$LISPS_SEXP" = '("ecl")' ] && [ -d extras/deploy-ec2 ]; then
   echo "Note: extras/deploy-ec2 builds with SBCL; an ECL-only project needs it adapted."
 fi
 
+# Where this project came from, so scripts/template-update.sh can bring in later
+# template fixes. Recorded from the clone's git, before you replace it with your own.
+{
+  echo "# The template this project came from; scripts/template-update.sh reads and updates it."
+  if git rev-parse --verify -q HEAD >/dev/null 2>&1; then
+    echo "source $(git remote get-url origin 2>/dev/null || echo "$ROOT")"
+    echo "commit $(git rev-parse HEAD)"
+  fi
+  echo "project-name $NAME"
+  echo "top-package $NS"
+} > .template-version
+echo "Wrote .template-version (commit it: scripts/template-update.sh reads it)."
+
 [ -f scripts/agents.conf ] || cp scripts/agents.conf.example scripts/agents.conf
 echo "Created scripts/agents.conf (gitignored): map tiers to your agent CLIs there."
 

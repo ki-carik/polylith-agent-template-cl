@@ -50,10 +50,9 @@ clfmt < /dev/null && echo clfmt ok
 ```bash
 git clone --depth 1 <template-repo-url> acme-shop
 cd acme-shop
-rm -rf .git && git init               # your project gets its own history
 ```
 
-(On GitHub you can also press **Use this template** and clone the new repository.)
+Keep the template's `.git` until Step 2 has run: `init.sh` records the template's URL and commit in `.template-version`, which `scripts/template-update.sh` uses later. (On GitHub you can also press **Use this template** and clone the new repository; then pass `--from <template-repo-url>` the first time you update.)
 
 ### Step 2: name it and choose the Lisps: `scripts/init.sh <project-name> <top-package>`
 
@@ -104,6 +103,7 @@ Component and base names (`hello`, `todo`, `api-server`) are not set here: the p
 ### Step 3: install the libraries and commit
 
 ```bash
+rm -rf .git && git init               # your project gets its own history
 qlot install                          # libraries pinned in qlfile.lock -> .qlot/ (gitignored)
 git add -A && git commit -m "chore: start from polylith agent template"
 ```
@@ -196,6 +196,7 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 - **Deploy, if you want a server on AWS:** follow `extras/deploy-ec2/README.md` (one EC2 instance, HTTPS, deploys with one command). Delete `extras/` if you host elsewhere.
 - **Add a feature:** run the `plan-batch` workflow (`/plan-batch add CSV export`), then `scripts/run-batches.sh N`.
 - **Change the PRD:** edit `prd.md` and run `prd-to-plan` again. It adds batches only for what changed.
+- **Get template fixes:** `scripts/template-update.sh` (see "Updating from the template" below).
 
 ## Day to day: commands
 
@@ -210,6 +211,17 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 | `scripts/run-batches.sh N [M]`, `scripts/review-pack.sh N` | The unattended execute-then-review loop, and the reviewer's one-file starting point. |
 | `scripts/notify.sh "<title>" "<message>"` | Desktop notification, terminal bell, optional phone push. |
 
+## Updating from the template
+
+The template keeps improving (fixes to `poly`, the gate, the workflows). It owns these paths in your project: `scripts/`, `.agents/`, `.claude/settings.json`, `.github/workflows/ci.yml`, `AGENTS.md`, `spec/polylith-guide.md`, `spec/batches/TEMPLATE.md`, `docs/browser-testing.md`, `docs/prd-template.md` and `extras/deploy-ec2/`. Everything else (your bricks, `spec/plan.md`, the tracker, `README.md`, `workspace.sexp`, `qlfile`) is yours and never touched.
+
+```bash
+scripts/template-update.sh                  # from the source and commit in .template-version
+scripts/template-update.sh --from ../polylith-agent-template-cl   # another location (path or URL)
+```
+
+Each owned file gets a three-way merge between the template commit you started from, the newer template and your copy, with your project name and top package filled in first. So your own edits (a planned product rule in `AGENTS.md`, a tweak to `gate.sh`) are kept, and a line both sides changed is marked `<<<<<<< yours ... >>>>>>> template` for you to resolve. It needs a clean working tree, commits nothing and updates `.template-version`; then `git diff`, resolve conflicts, `scripts/gate.sh --release`, commit. Projects without `.template-version` (made before it existed) need `--from`; the script then finds the template commit that best matches your first commit.
+
 ## What is inside
 
 | Path | What it is |
@@ -217,7 +229,7 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 | `workspace.sexp`, `qlfile`, `qlfile.lock`, `.lisp-versions` | Workspace metadata (top package, `ifc`, Lisps, projects), pinned libraries, pinned Lisp versions. |
 | `components/hello/`, `bases/hello-cli/`, `projects/hello-cli/` | The reference example: a component whose `ifc.lisp` is only a re-exporting `defpackage`, a CLI base, and the project that builds it into a binary. |
 | `development/` | Every brick in one system (fakes for external services) and `src/dev.lisp`, a small start/stop lifecycle for REPL work, with tests. |
-| `scripts/` | The commands above, `scripts/lisp/workspace.lisp` (bootstrap for every Lisp process), `scripts/lisp/poly/` (the `poly` tool and its tests), `agent.sh` and `agents.conf.example` (tier to agent mapping), `init.sh`. |
+| `scripts/` | The commands above, `scripts/lisp/workspace.lisp` (bootstrap for every Lisp process), `scripts/lisp/poly/` (the `poly` tool and its tests), `agent.sh` and `agents.conf.example` (tier to agent mapping), `init.sh`, `template-update.sh`. |
 | `AGENTS.md` | Rules every agent reads first: Polylith invariants, Red -> Green -> Refactor with `check.sh`, the gate, the batch loop, the review checklist, and slots for your product and UI rules. |
 | `spec/polylith-guide.md` | How bricks are built here: layout, the `hello` files quoted, `.asd` patterns, `poly`, the dev lifecycle, fake vs live implementations, contracts with `check-type`/conditions/CLOS, pitfalls. |
 | `spec/plan.md` | Spec skeleton the planner fills: requirements table, product summary, libraries, one contract per brick, bases and projects, UI, operations. |
