@@ -231,3 +231,13 @@
            (is (null (handler-case (ws.poly:check-workspace root)
                        (error (e) (list (princ-to-string e)))))))
       (cleanup root))))
+
+(test a-log-is-kept-when-its-body-is-left-early
+  ;; check.sh leaves the body of with-log through quit, on success and on failure.
+  (let ((path (ws::log-path "poly-test" "left-early")))
+    (catch 'left
+      (ws::with-log ("poly-test" "left-early")
+        (write-string "kept" ws::*log*)
+        (throw 'left nil)))
+    (is (equal "kept" (and (probe-file path) (uiop:read-file-string path))))
+    (uiop:delete-file-if-exists path)))

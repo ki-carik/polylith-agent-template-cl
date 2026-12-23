@@ -84,10 +84,12 @@
     path))
 
 (defmacro with-log ((tool system) &body body)
-  "Run BODY with *LOG* writing to target/TOOL/<lisp>/SYSTEM.log."
-  `(with-open-file (*log* (log-path ,tool ,system) :direction :output
-                          :if-exists :supersede :if-does-not-exist :create)
-     ,@body))
+  "Run BODY with *LOG* writing to target/TOOL/<lisp>/SYSTEM.log. The log is kept
+when BODY is left early, as by QUIT or an error; WITH-OPEN-FILE would delete it."
+  `(let ((*log* (open (log-path ,tool ,system) :direction :output
+                                               :if-exists :supersede :if-does-not-exist :create)))
+     (unwind-protect (progn ,@body)
+       (close *log*))))
 
 (defun fiveam (name)
   "The FiveAM symbol NAME (FiveAM is only loaded with the test systems)."
@@ -200,6 +202,7 @@ at compile time; ECL does not, so on ECL they surface as test errors.)"
       (error (e)
         (push (one-line (format nil "ERROR: ~a" e)) problems)))
     (when problems
+      (format *log* "~&~{~a~%~}" (reverse problems))
       (print-limited (reverse problems))
       (format t "FAIL compile ~a (~a): ~d problem~:p~%" (first systems) *lisp* (length problems))
       (quit 1))))
