@@ -241,3 +241,37 @@
         (throw 'left nil)))
     (is (equal "kept" (and (probe-file path) (uiop:read-file-string path))))
     (uiop:delete-file-if-exists path)))
+
+#+sbcl
+(defun load-varying-system (name dir root)
+  "Load a system in ROOT/DIR whose package exports more than its defpackage says, with
+ROOT as the workspace. Returns :LOADED or :REFUSED."
+  (let ((path (merge-pathnames (format nil "~a/~a/" dir name) root))
+        (ws::*root* root))
+    (ensure-directories-exist path)
+    (flet ((file (file-name control)
+             (with-open-file (out (merge-pathnames file-name path) :direction :output)
+               (format out control name))))
+      (file (format nil "~a.asd" name)
+            "(asdf:defsystem \"~a\" :components ((:file \"code\")))")
+      (file "code.lisp" "(defpackage #:~a (:use #:cl))
+(export (intern \"MORE\" '#:~:*~a) '#:~:*~a)
+(defpackage #:~:*~a (:use #:cl))"))
+    (asdf:load-asd (merge-pathnames (format nil "~a.asd" name) path))
+    (unwind-protect
+         (let ((*error-output* (make-broadcast-stream)))
+           (handler-case (handler-bind ((warning #'muffle-warning))
+                           (asdf:load-system name)
+                           :loaded)
+             (error () :refused)))
+      (asdf:clear-system name))))
+
+#+sbcl
+(test only-bricks-must-keep-to-their-defpackage
+  ;; Some libraries export more after their defpackage; that must not stop a build.
+  (let ((root (make-temp-repo "clean")))
+    (unwind-protect
+         (progn
+           (is (eq :loaded (load-varying-system "fx-varying-library" "libraries" root)))
+           (is (eq :refused (load-varying-system "fx-varying-brick" "components" root))))
+      (cleanup root))))

@@ -47,8 +47,18 @@
                          (and name (search "PROJECT-SYSTEM-SEARCHER" name))))
                      value))))
 
-;; Redefining a package differently from its defpackage is an error, not a warning.
-#+sbcl (setf sb-ext:*on-package-variance* '(:error t))
+;; Redefining a package differently from its defpackage is an error, not a warning, in
+;; this workspace's bricks. Libraries only warn: some (trivial-utf-8, through mgl-pax)
+;; export more after their defpackage, which varies when their fresh fasl is loaded.
+#+sbcl
+(defmethod asdf:perform :around ((op asdf:operation) (component asdf:cl-source-file))
+  (let ((sb-ext:*on-package-variance*
+          (if (some (lambda (dir)
+                      (uiop:subpathp (asdf:component-pathname component) (merge-pathnames dir *root*)))
+                    *brick-dirs*)
+              '(:error t)
+              '(:warn t))))
+    (call-next-method)))
 
 (defvar *log* (make-broadcast-stream)
   "The current tool's full log (target/<tool>/<system>.log).")
