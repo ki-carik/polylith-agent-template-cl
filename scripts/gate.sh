@@ -49,6 +49,8 @@ rm -rf "$LOGS"; mkdir -p "$LOGS"
 
 # Every brick is compiled from its source in this run, into a new folder its steps share.
 mkdir -p target/fasls
+# A check that was killed leaves its folder behind; a day later nothing uses it.
+find target/fasls -mindepth 1 -maxdepth 1 -mmin +1440 -exec rm -rf {} +
 WS_FASLS="$(mktemp -d "$PWD/target/fasls/gate.XXXXXX")"
 export WS_FASLS
 trap 'rm -rf "$WS_FASLS"' EXIT
