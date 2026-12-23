@@ -19,7 +19,15 @@ for arg in "$@"; do
   i=$((i + 1))
 done
 
-exec scripts/lisp.sh "$(scripts/lisps.sh --default)" '(let ((sink (make-broadcast-stream)))
+# One new folder of compiled files for all the checks "test" starts.
+if [ "$1" = test ] && [ -z "${WS_FASLS:-}" ]; then
+  mkdir -p target/fasls
+  WS_FASLS="$(mktemp -d "$PWD/target/fasls/test.XXXXXX")"
+  export WS_FASLS
+  trap 'rm -rf "$WS_FASLS"' EXIT
+fi
+
+scripts/lisp.sh "$(scripts/lisps.sh --default)" '(let ((sink (make-broadcast-stream)))
   (let ((*standard-output* sink) (*error-output* sink)
         (*compile-verbose* nil) (*compile-print* nil))
     (asdf:load-system "ws.poly")))

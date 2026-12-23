@@ -47,6 +47,12 @@ fi
 LOGS=target/gate
 rm -rf "$LOGS"; mkdir -p "$LOGS"
 
+# Every brick is compiled from its source in this run, into a new folder its steps share.
+mkdir -p target/fasls
+WS_FASLS="$(mktemp -d "$PWD/target/fasls/gate.XXXXXX")"
+export WS_FASLS
+trap 'rm -rf "$WS_FASLS"' EXIT
+
 # Primary system names: ASDF finds a system by its .asd file name.
 asd_files() { find "$@" -name '*.asd' -not -path '*/fixtures/*' 2>/dev/null | sort; }
 system_of() { basename "$1" .asd; }

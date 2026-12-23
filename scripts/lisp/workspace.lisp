@@ -106,9 +106,43 @@ when BODY is left early, as by QUIT or an error; WITH-OPEN-FILE would delete it.
   (or (uiop:find-symbol* name :fiveam nil)
       (error "FiveAM has no symbol ~a" name)))
 
+;;; Compiled files of this workspace
+
+(defvar *own-fasls* nil
+  "The folder of compiled files that is this process's own, or NIL.")
+
+(defun use-fresh-fasls ()
+  "Compile this workspace's systems into a new folder, never using a file compiled
+earlier. ASDF compares file times in whole seconds, so after a quick edit, or when an
+older file is put back, it would take an outdated compiled file for a current one.
+The folder is WS_FASLS (scripts/gate.sh and scripts/poly test make one for all their
+steps) or this process's own, deleted when it quits. Libraries keep the usual cache."
+  (let* ((shared (uiop:getenvp "WS_FASLS"))
+         (dir (if shared
+                  (uiop:ensure-directory-pathname shared)
+                  (uiop:ensure-directory-pathname
+                   (format nil "~atarget/fasls/~36r-~36r" (uiop:native-namestring *root*)
+                           (get-universal-time) (random (expt 36 8) (make-random-state t)))))))
+    (unless shared (setf *own-fasls* dir))
+    (asdf:initialize-output-translations
+     `(:output-translations
+       ,@(loop for source in (cons "scripts/lisp/" *brick-dirs*)
+               collect (list (uiop:wilden (merge-pathnames source *root*))
+                             (uiop:wilden
+                              (merge-pathnames (format nil "~a/~a" *lisp* source) dir))))
+       :inherit-configuration))))
+
+(defun delete-own-fasls ()
+  (when *own-fasls*
+    (uiop:delete-directory-tree *own-fasls* :if-does-not-exist :ignore
+                                            :validate (lambda (dir)
+                                                        (uiop:subpathp dir (merge-pathnames "target/fasls/" *root*))))
+    (setf *own-fasls* nil)))
+
 ;;; Process control
 
 (defun quit (code)
+  (delete-own-fasls)
   (finish-output *log*)
   (finish-output *standard-output*)
   (finish-output *error-output*)
@@ -251,6 +285,7 @@ explanation in the log. Returns true when every test passed."
   "The Red -> Green loop for one system, in this fresh image: load its
 dependencies quietly, compile SYSTEM and SYSTEM/test from source with warnings
 as failures, then run its FiveAM suite. Exits 0 only when all of it passes."
+  (use-fresh-fasls)
   (with-log ("check" system)
     (let* ((test-system (concatenate 'string system "/test"))
            (has-tests (asdf:find-system test-system nil))
@@ -289,6 +324,7 @@ load ECL's ASDF (with UIOP) first, then start like an SBCL program-op image."
 
 (defun build (system)
   "Load SYSTEM and run its :build-operation (asdf:make), e.g. a project's binary."
+  (use-fresh-fasls)
   (with-log ("build" system)
     (load-quietly system)
     (capturing-output (out)

@@ -275,3 +275,10 @@ ROOT as the workspace. Returns :LOADED or :REFUSED."
            (is (eq :loaded (load-varying-system "fx-varying-library" "libraries" root)))
            (is (eq :refused (load-varying-system "fx-varying-brick" "components" root))))
       (cleanup root))))
+
+(test a-check-compiles-into-its-own-folder
+  ;; Else a brick's compiled file from before an edit could pass for up to date: ASDF
+  ;; compares file times, in whole seconds.
+  (let ((fasl (first (asdf:output-files (asdf:make-operation 'asdf:compile-op)
+                                        (asdf:find-component "ws.poly" "model")))))
+    (is (uiop:subpathp fasl (merge-pathnames "target/fasls/" ws:*root*)))))
