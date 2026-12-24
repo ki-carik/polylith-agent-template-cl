@@ -287,6 +287,18 @@ components/payment-live/   {{top_ns}}.payment-live  class live-provider + method
 - **Callers** (components and bases) depend only on `{{top_ns}}.payment` and call `(payment:charge payment:*provider* cents)` through `{{top_ns}}.payment.ifc`, so their code is identical against fake or live. A caller's test system adds `"{{top_ns}}.payment-fake"` to its `:depends-on`.
 - **Wiring**: `development/{{top_ns}}.development.asd` depends on `{{top_ns}}.payment-fake`; each deployable project (`projects/<p>/{{top_ns}}.projects.<p>.asd`) depends on `{{top_ns}}.payment-live`. Never load both into one image: the one loaded last would win `*provider*`.
 - Every component keeps its own test system and suite; test the fake and the live provider against the same protocol cases (the live one with the network stubbed or skipped when its keys are absent).
+- **Where the shared cases belong**: in the protocol's test folder, `components/payment/test/cases.lisp`, in a package of their own (`payment-cases`) that exports one function, such as `(check-provider provider)`. The test system of each provider loads that file by its path:
+
+  ```lisp
+  (defsystem "{{top_ns}}.payment-fake/test"
+    :depends-on ("{{top_ns}}.payment-fake" "fiveam")
+    :serial t
+    :components ((:file "cases" :pathname "../payment/test/cases")
+                 (:file "ifc-test" :pathname "test/ifc-test"))
+    :perform (test-op (o c) (uiop:symbol-call :fiveam :run! :{{top_ns}}.payment-fake)))
+  ```
+
+  Do not make a system `{{top_ns}}.payment/cases` or a package `{{top_ns}}.payment.cases` for them: `scripts/poly check` refuses the first ("system-name") and the second ("boundary"), as only `ifc` may be used from outside a brick.
 
 ---
 
