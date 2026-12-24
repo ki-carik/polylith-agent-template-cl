@@ -34,6 +34,17 @@ for (const width of [320, 360, 390, 430]) {
 }
 ```
 
+**Can the app be installed?** Pages are private windows, from which a browser installs nothing: there the answer is always `in-incognito`. Ask in the browser's own profile, with `isolated: false`:
+
+```js
+const p = await openPage(cdp, { isolated: false });
+await p.goto(url);                                         // localhost or https
+console.log((await p.send('Page.getInstallabilityErrors')).installabilityErrors);   // [] when it can
+await p.close();
+```
+
+Such pages share cookies, storage and the service worker, also with later ones: use it only for this, and private windows for everything else. What it lists otherwise names the fault, such as `no-manifest` or `manifest-missing-suitable-icon`.
+
 Check at least: **320x640, 360x800, 390x844, 430x932**, in every supported language, in each UI state (idle, during a timed event, with a sheet open). For each: `layoutProblems('header *, button')` is empty, no horizontal overflow (`document.documentElement.scrollWidth <= innerWidth`), `consoleErrors()` is empty, and look at the screenshots yourself (`montage a.png b.png -tile 1x sheet.png` makes one image to inspect).
 
 Test the **release build** served the way production serves it (the project binary), not only a development server: packaging, path and caching bugs only show there. If CSS/HTML/JS lives inside the binary, rebuild it after every static file change before re-measuring.

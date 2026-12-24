@@ -38,10 +38,12 @@ export async function connect(wsUrl) {
 // One isolated browser context per page = one independent player/user. Call `close()` when
 // you are done with it: pages that stay open go on drawing, so each new one gets slower, and
 // with heavy animations new pages and screenshots can hang.
-export async function openPage(cdp, { width = 390, height = 844, mobile = true, touch = true, initScript } = {}) {
+// `isolated: false` opens the page in the profile of the browser instead, where pages share
+// cookies and storage. A browser installs apps only from there, not from a private window.
+export async function openPage(cdp, { width = 390, height = 844, mobile = true, touch = true, initScript, isolated = true } = {}) {
   const { send, events } = cdp;
-  const { browserContextId } = await send('Target.createBrowserContext');
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
+  const { browserContextId } = isolated ? await send('Target.createBrowserContext') : {};
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank', ...(isolated ? { browserContextId } : {}) });
   const { sessionId: s } = await send('Target.attachToTarget', { targetId, flatten: true });
   const call = (m, p) => send(m, p, s);
   await call('Page.enable');
@@ -96,8 +98,9 @@ export async function openPage(cdp, { width = 390, height = 844, mobile = true, 
         (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error'))
       .map((e) => e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text ||
         e.params.args?.map((a) => a.value ?? a.description).join(' '));
-  // Closes the page and forgets its cookies and storage. `consoleErrors()` still works.
-  const close = () => send('Target.disposeBrowserContext', { browserContextId });
+  // Closes the page and, when isolated, forgets its cookies and storage. `consoleErrors()` still works.
+  const close = () => isolated ? send('Target.disposeBrowserContext', { browserContextId })
+    : send('Target.closeTarget', { targetId });
   return { send: call, ev, click, tap, clickText, goto, shot, layoutProblems, consoleErrors, close };
 }
 
