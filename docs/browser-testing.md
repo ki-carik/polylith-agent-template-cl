@@ -34,6 +34,16 @@ for (const width of [320, 360, 390, 430]) {
 }
 ```
 
+`ev` gives the value of a script, also of a promise. When the script fails, `ev` throws, with the error of the page and the script, so that a check cannot pass by mistake; only a script without a value gives `undefined`. When the browser ends, all that waits for it throws `the browser is gone`, and `connect` throws `no browser at ws://...` when none is there: look into `chrome.log`.
+
+```js
+await p.ev('document.title');                  // 'My app'
+await p.ev('fetch("/health").then((r) => r.status)');   // 200
+await p.ev('document.querySelector("#no").value');      // throws: TypeError: Cannot read properties of null
+```
+
+After a change of the driver: `node --test scripts/browser/cdp-test.mjs` (no browser needed).
+
 **Can the app be installed?** Pages are private windows, from which a browser installs nothing: there the answer is always `in-incognito`. Ask in the browser's own profile, with `isolated: false`:
 
 ```js

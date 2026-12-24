@@ -12,9 +12,11 @@
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Fails when no browser is at `wsUrl`. When it goes away later, all that waits for it fails.
 export async function connect(wsUrl) {
   const ws = new WebSocket(wsUrl);
   let id = 0;
+  let gone = false;
   const pending = new Map();
   const events = [];
   ws.onmessage = (m) => {
@@ -25,11 +27,20 @@ export async function connect(wsUrl) {
       d.error ? p.rej(new Error(JSON.stringify(d.error))) : p.res(d.result);
     } else if (d.method) events.push(d);
   };
-  await new Promise((r) => (ws.onopen = r));
+  await new Promise((res, rej) => {
+    ws.onopen = res;
+    ws.onerror = ws.onclose = () => {
+      gone = true;
+      rej(new Error(`no browser at ${wsUrl}`));
+      for (const p of pending.values()) p.rej(new Error(`${p.method}: the browser is gone`));
+      pending.clear();
+    };
+  });
   const send = (method, params = {}, sessionId) =>
     new Promise((res, rej) => {
+      if (gone) return rej(new Error(`${method}: the browser is gone`));
       const msgId = ++id;
-      pending.set(msgId, { res, rej });
+      pending.set(msgId, { res, rej, method });
       ws.send(JSON.stringify({ id: msgId, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
   return { send, events };
@@ -53,8 +64,16 @@ export async function openPage(cdp, { width = 390, height = 844, mobile = true, 
   // Runs before any page script: wrap browser APIs here (e.g. count AudioContext nodes).
   if (initScript) await call('Page.addScriptToEvaluateOnNewDocument', { source: initScript });
 
-  const ev = async (expr) =>
-    (await call('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result.value;
+  // The value of a script, a promise's too. Throws when the script does: it is not `undefined`.
+  const ev = async (expr) => {
+    const { result, exceptionDetails: e } =
+      await call('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+    if (e) {
+      const what = e.exception?.description ?? `${e.text} ${JSON.stringify(e.exception?.value) ?? ''}`;
+      throw new Error(`${what}\n  in the page's script: ${expr.trim().slice(0, 200)}`);
+    }
+    return result.value;
+  };
   // Trusted input events count as a user gesture (needed to unlock audio, etc.).
   const click = async (x, y) => {
     for (const type of ['mousePressed', 'mouseReleased'])
