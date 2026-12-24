@@ -21,7 +21,18 @@ node my-check.mjs "ws://127.0.0.1:$PORT$WSPATH" http://localhost:3000/
 
 ## Drive it
 
-`scripts/browser/cdp.mjs` has a dependency-free driver: `connect`, `openPage` (one isolated context per user, phone viewport + touch), `ev`, `click`/`tap` (trusted events), `clickText`, `goto`, `shot`, `layoutProblems`, `consoleErrors`, and `AUDIO_PROBE` (wraps `AudioContext` and measures output in dBFS).
+`scripts/browser/cdp.mjs` has a dependency-free driver: `connect`, `openPage` (one isolated context per user, phone viewport + touch), `ev`, `click`/`tap` (trusted events), `clickText`, `goto`, `shot`, `layoutProblems`, `consoleErrors`, `close`, and `AUDIO_PROBE` (wraps `AudioContext` and measures output in dBFS).
+
+Close each page before you open the next. Pages that stay open go on drawing: 30 animated ones took half as long again, and with heavy ones new pages and screenshots hung after about ten. Keep two open only to check that one person sees what another does.
+
+```js
+for (const width of [320, 360, 390, 430]) {
+  const p = await openPage(cdp, { width, height: 800 });
+  await p.goto(url);
+  console.log(width, await p.layoutProblems('header *, button'), p.consoleErrors());
+  await p.close();
+}
+```
 
 Check at least: **320x640, 360x800, 390x844, 430x932**, in every supported language, in each UI state (idle, during a timed event, with a sheet open). For each: `layoutProblems('header *, button')` is empty, no horizontal overflow (`document.documentElement.scrollWidth <= innerWidth`), `consoleErrors()` is empty, and look at the screenshots yourself (`montage a.png b.png -tile 1x sheet.png` makes one image to inspect).
 

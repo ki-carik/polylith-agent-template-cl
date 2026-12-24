@@ -7,6 +7,7 @@
 //   await p.goto('http://localhost:3000/');
 //   console.log(await p.ev('document.title'));
 //   await p.shot('/path/to/shot.png');
+//   await p.close();                                      // before you open many more
 //   process.exit(0);
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -34,7 +35,9 @@ export async function connect(wsUrl) {
   return { send, events };
 }
 
-// One isolated browser context per page = one independent player/user.
+// One isolated browser context per page = one independent player/user. Call `close()` when
+// you are done with it: pages that stay open go on drawing, so each new one gets slower, and
+// with heavy animations new pages and screenshots can hang.
 export async function openPage(cdp, { width = 390, height = 844, mobile = true, touch = true, initScript } = {}) {
   const { send, events } = cdp;
   const { browserContextId } = await send('Target.createBrowserContext');
@@ -93,7 +96,9 @@ export async function openPage(cdp, { width = 390, height = 844, mobile = true, 
         (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error'))
       .map((e) => e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text ||
         e.params.args?.map((a) => a.value ?? a.description).join(' '));
-  return { send: call, ev, click, tap, clickText, goto, shot, layoutProblems, consoleErrors };
+  // Closes the page and forgets its cookies and storage. `consoleErrors()` still works.
+  const close = () => send('Target.disposeBrowserContext', { browserContextId });
+  return { send: call, ev, click, tap, clickText, goto, shot, layoutProblems, consoleErrors, close };
 }
 
 // Wrap AudioContext before page scripts run, to measure output level (dBFS) later
