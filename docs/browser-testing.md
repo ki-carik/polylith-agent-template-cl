@@ -20,9 +20,21 @@ It starts its own browser, looks at every address at 320, 360, 390, 430 and 1280
 | `contrast` | letters too pale for what is behind them, also on a picture | a darker ink, or paper behind the words |
 | `console` | an error in the console, or a file that did not load | mend the script; check the address |
 | `other site` | the page asks another site for a file | serve the file yourself |
-| `open` | the page, the click or the check did not work | is the app running? does the selector match? |
+| `open` | the page, the click or the check did not work, or a signed-in look was led to another page | is the app running? does the selector match? has the session ended? |
 
 - **Several languages**: `--langs=en,id`. The choice is a cookie, `locale`; `--cookie=NAME` for another name. If your app chooses otherwise, give one language and an address for each.
+- **Pages behind a sign-in**: `--cookies=FILE`, a file with one `NAME=VALUE` in each line (`#` begins a comment). Sign in, copy the session's cookie into it, and look:
+
+  ```bash
+  # target/ is not in git. The file is as good as a password: only you may read it.
+  mkdir -p target && install -m 600 /dev/null target/jar && install -m 600 /dev/null target/cookies
+  # From curl, or by hand: your browser's developer tools show name and value (Application, Cookies).
+  curl -s -o /dev/null -c target/jar --data-urlencode 'name=ani' --data-urlencode 'password=…' http://localhost:8080/signin
+  awk -F '\t' 'NF >= 7 { print $6 "=" $7 }' target/jar > target/cookies
+  node scripts/browser/look.mjs --cookies=target/cookies /account /settings
+  ```
+
+  The cookies go only to the site of `--base`, and no report shows them. A language among them is left out: `--langs` chooses it. A page that leads to another one is reported (`open`): else an ended session would have the sign-in page looked at in its place, and passed. Give the address where a page really is. For two people, run it twice with two files and two `--out` folders. If the app gives a new cookie at each request, use `cdp.mjs` and sign in there.
 - **Another place**: `--base=http://localhost:3000`, or a whole address.
 - **It takes long**: some 15 seconds for each address and language; `--widths=320,1280` while you work. `--jobs=1` on a busy computer.
 - **What it does not judge**: words inside a picture file, text that CSS makes, what only hover or focus shows. Look at the pictures yourself all the same.

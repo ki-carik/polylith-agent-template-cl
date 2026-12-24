@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,7 @@ const page = (body, head = '') => `<!DOCTYPE html><html lang="en"><head><meta ch
 button{min-width:44px;min-height:44px;font-size:16px}${head}</style></head><body>${body}</body></html>`;
 
 let elsewhere = '';
+const seenElsewhere = [];      // the cookies that the other site got
 const PAGES = {
   '/tongue': (lang, cookies) => page(/tongue=id/.test(cookies) ? '<div style="width:600px">Wide</div>' : '<p>Fine</p>'),
   // Nothing wrong: large grey text (3.5 to 1), a link inside a sentence, a small checkbox in a large
@@ -75,6 +76,11 @@ const PAGES = {
   '/spoiled': () => page('<p>Words</p><script>document.getAnimations = null</script>'),
   '/one-name': () => page('<p>One</p>'),
   '/one/name': () => page('<p>Two</p>'),
+  // Only for who is signed in; anybody else is sent to /door by the server, or by a script.
+  '/members': (lang, cookies) => (/(^|; )sid=s3cret=\/x(;|$)/.test(cookies) ? page('<p>Welcome back</p>') : { to: '/door?from=members' }),
+  '/members-by-script': (lang, cookies) => page(/sid=/.test(cookies) ? '<p>Welcome back</p>' : '<script>location.replace("/door")</script>'),
+  '/door': () => page('<p>Sign in</p>'),
+  '/shows-cookies': (lang, cookies) => page(/sid=/.test(cookies) ? '<div style="width:600px">Wide</div><script>if (document.cookie.includes("sid")) console.error("a script can read it")</script>' : '<p>Fine</p>'),
   '/slow': () => null,          // never answers
 };
 
@@ -85,7 +91,11 @@ const listen = (handler) => new Promise((resolve) => {
 });
 
 before(async () => {
-  other = await listen((req, res) => { res.writeHead(200); res.end(); });
+  other = await listen((req, res) => {
+    seenElsewhere.push(req.headers.cookie ?? '');
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end(req.url.startsWith('/shows-cookies') ? page('<p>Fine</p>') : '');
+  });
   elsewhere = `http://127.0.0.1:${other.address().port}`;
   server = await listen((req, res) => {
     const path = req.url.split('?')[0];
@@ -94,6 +104,7 @@ before(async () => {
     const lang = /locale=id/.test(req.headers.cookie || '') ? 'id' : 'en';
     const html = PAGES[path](lang, req.headers.cookie || '');
     if (html === null) return;
+    if (html.to) { res.writeHead(303, { location: html.to }); return res.end(); }
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(html);
   });
@@ -139,6 +150,8 @@ test('a page with nothing wrong passes, with its pictures, and leaves no browser
   assert.match(out, /look: no problems/);
   for (const name of ['clean.en.320.png', 'clean.id.390.reduce.png'])
     assert.ok(existsSync(join(FOLDER, 'out', name)), `no picture ${name}`);
+  // A killed process is still listed for a moment on a busy computer.
+  for (let i = 0; i < 30 && left().length > 0; i++) await sleep(100);
   assert.deepEqual(left(), []);
 });
 
@@ -147,6 +160,56 @@ test('the cookie that chooses the language has the name that is given', async ()
   assert.equal(code, 1, out);
   assert.match(reports(out, 'overflow').join(), /\bid\b/);
   assert.doesNotMatch(reports(out, 'overflow').join(), /\ben\b/);
+});
+
+const cookieFile = (name, text) => {
+  const file = join(FOLDER, name);
+  writeFileSync(file, text);
+  return `--cookies=${file}`;
+};
+
+test('a page for who is signed in', async () => {
+  const signedIn = cookieFile('signed-in', '# of Ani\n\nsid=s3cret=/x\r\nother=1\n');
+  const { code, out } = await look(signedIn, '/members', '/members-by-script');
+  assert.equal(code, 0, out);
+  const wide = await look(signedIn, '/shows-cookies');
+  assert.equal(reports(wide.out, 'overflow').length, 1, wide.out);
+  assert.deepEqual(reports(wide.out, 'console'), []);
+});
+
+test('a language in the file of cookies does not take the place of --langs', async () => {
+  const { out } = await look(cookieFile('with-language', 'sid=s3cret=/x\nlocale=en\n'), '/indonesian');
+  assert.match(reports(out, 'clipped').join(), /Pengaturan/, out);
+});
+
+test('a page that sends us away is not taken for the page', async () => {
+  for (const address of ['/members', '/members-by-script']) {
+    const { code, out } = await look(cookieFile('too-old', 'gone=1\n'), address);
+    assert.equal(code, 1, out);
+    assert.match(reports(out, 'open').join(), /led to \/door instead/, out);
+    assert.doesNotMatch(out, /from=members/);
+  }
+});
+
+test('without cookies a page may lead to another', async () => {
+  const { code, out } = await look('/members');
+  assert.equal(code, 0, out);
+});
+
+test('the cookies go to no other site', async () => {
+  const { code, out } = await look(cookieFile('signed-in', 'sid=s3cret=/x\n'), `${elsewhere}/shows-cookies`);
+  assert.equal(code, 0, out);
+  assert.ok(seenElsewhere.length > 0 && seenElsewhere.every((cookies) => !/sid/.test(cookies)), seenElsewhere.join('|'));
+});
+
+test('a file of cookies that is missing or wrong: exit 2, and it shows none', async () => {
+  const missing = await look(`--cookies=${join(FOLDER, 'no-such')}`, '/door');
+  assert.equal(missing.code, 2, missing.out);
+  assert.match(missing.out, /^look: .*no-such/m);
+  const wrong = await look(cookieFile('wrong', 'sid=1\ns3cret without a name\n'), '/door');
+  assert.equal(wrong.code, 2, wrong.out);
+  assert.match(wrong.out, /^look: .*line 2/m);
+  assert.doesNotMatch(wrong.out, /s3cret/);
 });
 
 test('a page wider than the screen', () => finds('/overflow', 'overflow', /600 px/));

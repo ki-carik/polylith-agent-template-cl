@@ -11,6 +11,9 @@
 //   --widths=LIST      320,360,390,430,1280
 //   --langs=LIST       en; several, such as en,id, look at every page in each
 //   --cookie=NAME      the cookie that holds the language (locale)
+//   --cookies=FILE     look as somebody who is signed in: a file with one NAME=VALUE in each line, sent
+//                      only to the site of --base. A page that then leads to another, such as the
+//                      one for signing in, is a problem (open)
 //   --jobs=N           browsers that look at once (2); each takes about one processor core
 //
 // It reports: a page wider than the screen (overflow), text cut off or off the screen
@@ -46,7 +49,7 @@ function usage() {
   process.exit(2);
 }
 
-const options = { base: 'http://localhost:8080', out: 'target/look', widths: '320,360,390,430,1280', langs: 'en', cookie: 'locale', jobs: '2' };
+const options = { base: 'http://localhost:8080', out: 'target/look', widths: '320,360,390,430,1280', langs: 'en', cookie: 'locale', cookies: '', jobs: '2' };
 const addresses = [];
 for (const argument of process.argv.slice(2)) {
   const option = /^--(\w+)=(.*)$/.exec(argument);
@@ -58,6 +61,25 @@ const widths = options.widths.split(',').map(Number);
 const langs = options.langs.split(',');
 const jobs = Number(options.jobs);
 if (addresses.length === 0 || widths.some((w) => !(w > 0)) || !(jobs >= 1)) usage();
+
+// The cookies of the file, as [name, value]. A message never shows what a line holds: it is as good
+// as a password.
+function readCookies(file) {
+  let text;
+  try { text = readFileSync(file, 'utf8'); } catch (error) { giveUp(`the cookies in ${file} cannot be read: ${error.code}`); }
+  const cookies = [];
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (line.trim() === '' || line.startsWith('#')) return;
+    const at = line.indexOf('=');
+    if (at < 1) giveUp(`${file}, line ${index + 1}: a cookie is written NAME=VALUE`);
+    const name = line.slice(0, at).trim();
+    // --langs says which language; one that was copied along would hide it.
+    if (name !== options.cookie) cookies.push([name, line.slice(at + 1).trim()]);
+  });
+  if (cookies.length === 0) giveUp(`${file} has no cookie in it`);
+  return cookies;
+}
+const cookies = options.cookies ? readCookies(options.cookies) : [];
 
 // ---------------------------------------------------------------------------
 // The browsers, which go when this program goes, however it goes.
@@ -528,6 +550,11 @@ async function look(cdp, argument, lang) {
     cdp.events.length = 0;
     for (const domain of ['Network', 'Log']) await page.send(`${domain}.enable`);
     await page.send('Network.setCookie', { name: options.cookie, value: lang, url });
+    const signedIn = cookies.length > 0 && new URL(url).origin === new URL(options.base).origin;
+    for (const [name, value] of signedIn ? cookies : []) {
+      const { success } = await page.send('Network.setCookie', { name, value, url, path: '/', httpOnly: true });
+      if (!success) giveUp(`the browser refused the cookie ${name}`);
+    }
     const metrics = (width, height) =>
       page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
     await metrics(widths[0], HEIGHT);
@@ -543,6 +570,9 @@ async function look(cdp, argument, lang) {
       report('open', argument, `the answer is ${answer.params.response.status}`, `${lang}`);
     await within(30000, 'loading', call(page, loaded));
     await sleep(300);
+    const place = await evaluate(page, 'location.origin + location.pathname');
+    if (signedIn && place !== new URL(url).origin + new URL(url).pathname)
+      report('open', argument, `it led to ${new URL(place).pathname} instead: has the session ended, or may this person not see it?`, lang);
     for (const selector of clicks) {
       const found = await evaluate(page, `(() => { const all = [...document.querySelectorAll(${JSON.stringify(selector)})];
         const el = all.find((e) => e.checkVisibility()); el?.click(); return !!el; })()`);
