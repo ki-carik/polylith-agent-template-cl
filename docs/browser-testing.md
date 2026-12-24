@@ -2,6 +2,33 @@
 
 Unit tests do not see layout, audio, WebGL, minification or touch bugs. In earlier projects a real-browser pass found clipped labels at 360px, music too quiet to hear on a phone, and broken asset paths after packaging — all with green unit tests. Run these checks for every batch that touches UI, and in every review of one.
 
+## The whole check
+
+Run the app with `scripts/serve.sh` (fill in the three values at its top the first time). In another terminal:
+
+```bash
+node scripts/browser/look.mjs / '/settings::button[aria-controls=menu]'
+```
+
+It starts its own browser, looks at every address at 320, 360, 390, 430 and 1280 px, with and without reduced motion, takes pictures into `target/look/`, says what is wrong, and takes its browser down again. After `::` comes what to click first, to look at an open menu or sheet.
+
+| It says | What is wrong | What helps |
+|---|---|---|
+| `overflow` | the page is wider than the screen | let long words wrap; cut off what is only decoration |
+| `clipped`, `unseen` | text is cut off, or something lies over it | give it room; wrap; look at the picture |
+| `target`, `input` | a control under 44 by 44 px, or a field with letters under 16 px, into which phones zoom | padding; a larger font |
+| `contrast` | letters too pale for what is behind them, also on a picture | a darker ink, or paper behind the words |
+| `console` | an error in the console, or a file that did not load | mend the script; check the address |
+| `other site` | the page asks another site for a file | serve the file yourself |
+| `open` | the page, the click or the check did not work | is the app running? does the selector match? |
+
+- **Several languages**: `--langs=en,id`. The choice is a cookie, `locale`; `--cookie=NAME` for another name. If your app chooses otherwise, give one language and an address for each.
+- **Another place**: `--base=http://localhost:3000`, or a whole address.
+- **It takes long**: some 15 seconds for each address and language; `--widths=320,1280` while you work. `--jobs=1` on a busy computer.
+- **What it does not judge**: words inside a picture file, text that CSS makes, what only hover or focus shows. Look at the pictures yourself all the same.
+
+After a change of the tool: `node --test scripts/browser/look-test.mjs`, which puts each fault in on purpose (some three minutes; needs Chromium). The rest of this file is for what it does not check: sound, installing, what two people see.
+
 ## Start a browser
 
 ```bash

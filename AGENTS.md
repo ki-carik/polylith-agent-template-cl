@@ -63,7 +63,7 @@ All Common Lisp development MUST be test-first against a fresh Lisp image using 
      scripts/gate.sh --release
      ```
      The first cold run may install/find libraries and take a while; later runs are faster. It runs, failing on the first error: the `.lisp-versions` check, `scripts/poly check`, `scripts/check.sh ws.poly` and `scripts/poly test :all` on each Lisp in `:lisps`, the `clfmt` format check (when on PATH; skipped with a warning when absent; `scripts/gate.sh --fix-format` reformats, and fails when clfmt is absent), `node --check` on `bases/*/static/**/*.js` when present, and with `--release` builds every project's binary (`asdf:make`; with SBCL when it is in `:lisps`, else with ECL). Logs are in `target/gate/`, one line per step in `target/gate/summary.txt`. CI runs the same script on every push, so "gate passed" in your notes must be true.
-4. **Real browser check for UI work**: only when the project has a web base. Web code is plain JS/HTML/CSS in `bases/<web>/static/` with no build step. Follow `docs/browser-testing.md` (headless Chromium over CDP) at the phone sizes in Section 6, and stop every browser and server you started when done.
+4. **Real browser check for UI work**: only when the project has a web base. Web code is plain JS/HTML/CSS in `bases/<web>/static/` with no build step. Follow `docs/browser-testing.md`: `scripts/serve.sh` runs the app, `node scripts/browser/look.mjs <address>...` checks whole pages at the phone sizes in Section 6 and must exit 0, and `cdp.mjs` is the driver for what it does not check; and stop every browser and server you started when done.
 
 ---
 

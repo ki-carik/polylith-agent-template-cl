@@ -207,6 +207,8 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 | `scripts/gate.sh [--release \| --fix-format]` | The Clean-Room Pre-Commit Gate: versions, `poly check`, the tool's own tests and `poly test :all` on each Lisp in `:lisps`, the clfmt format check, `node --check` on static JS, and with `--release` every project's binary. `--fix-format` reformats with clfmt (and fails if clfmt is missing). |
 | `scripts/expand.sh <system> '<form>' [--package p] [--all]` | Prints a macro call's expansion. |
 | `scripts/repl.sh start \| port \| stop \| restart` | A Swank server with every brick loaded, for your editor (SLIME, SLY, Lem). Agents don't need it. |
+| `scripts/serve.sh` | For a web project: builds the server when a source is newer and runs it at http://localhost:8080 until Ctrl-C (`PORT=8090` for another port). Fill in the three values at its top once: the project that builds the server, its settings for this computer, a note. |
+| `node scripts/browser/look.mjs <address>...` | For a web project: looks at pages in a real browser at five widths, in every language, and reports what is cut off, hidden, too small, too pale or failing. |
 | `scripts/lisp.sh <sbcl\|ecl> '<form>'` | Runs one form in a fresh Lisp with the workspace set up. |
 | `scripts/run-batches.sh N [M]`, `scripts/review-pack.sh N` | The unattended execute-then-review loop, and the reviewer's one-file starting point. |
 | `scripts/notify.sh "<title>" "<message>"` | Desktop notification, terminal bell, optional phone push. |
@@ -240,7 +242,7 @@ Each owned file gets a three-way merge between the template commit you started f
 | `.agents/skills/` (`prd-to-plan`, `plan-batch`, `run-batches`) + `docs/prd-template.md` | The workflows, as plain `SKILL.md` instructions any agent can follow. |
 | `.github/workflows/ci.yml` | Runs `scripts/gate.sh --release` on every push and pull request. |
 | `CLAUDE.md`, `.gemini/settings.json`, `.claude/` | Point agents whose rules file is not `AGENTS.md` at it; skill symlinks; notification hooks. |
-| `docs/browser-testing.md`, `scripts/browser/cdp.mjs` | Headless Chromium checks for a web UI (phone sizes, taps, clipping, console errors). Only needed with a web base. |
+| `docs/browser-testing.md`, `scripts/browser/`, `scripts/serve.sh` | Headless Chromium checks for a web UI (`look.mjs` checks whole pages, `cdp.mjs` is the driver for your own), and the app at your own computer. Only needed with a web base. |
 | `extras/deploy-ec2/` | Optional deploy kit: one small x86_64 EC2 instance running your server project's SBCL binary (built in an Amazon Linux 2023 container, so it runs there), Caddy HTTPS, SSM deploys, settings in Parameter Store. |
 
 Web is optional: a browser UI is plain JS/HTML/CSS in `bases/<web>/static/` with no build step, and the JS check, `AGENTS.md` Section 6 and `docs/browser-testing.md` apply only when such a base exists.

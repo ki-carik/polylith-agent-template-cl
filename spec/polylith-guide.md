@@ -28,6 +28,8 @@ The Polylith conventions this workspace follows, on the Lisps in `:lisps` (SBCL,
 │   ├── lisps.sh                 ; The Lisps in :lisps, as every script reads them
 │   ├── init.sh                  ; Fill the template placeholders in a new project
 │   ├── template-update.sh       ; Merge later template fixes into this project
+│   ├── serve.sh                 ; Build and run the web server at this computer (web bases only)
+│   ├── browser/look.mjs         ; Check whole pages in a real browser, at every size (web bases only)
 │   ├── browser/cdp.mjs          ; Headless Chromium driver (web bases only)
 │   └── lisp/                    ; workspace bootstrap and the poly tool
 ├── development/                 ; The development project: every brick in one image
@@ -238,6 +240,8 @@ External libraries are pinned with Qlot: `qlfile` lists Quicklisp projects, `qlf
 | `scripts/poly map [brick]` | Prints every component's `ifc` exports with lambda lists and docstrings, without opening the brick's files. |
 | `scripts/poly test [:all] [--lisp sbcl\|ecl]` | Runs `check.sh` on the affected systems: bricks changed since the latest `stable-*` tag plus their dependents. It tests all systems with `:all`, when there is no tag, or after a change to `qlfile`, `qlfile.lock`, `.lisp-versions`, `workspace.sexp`, `scripts/check.sh`, `scripts/lisp.sh` or `scripts/lisp/`. By default on each Lisp in `:lisps`; `--lisp` names one. |
 | `scripts/gate.sh [--release\|--fix-format]` | The Clean-Room Pre-Commit Gate: `.lisp-versions` check, `poly check`, `check.sh ws.poly` and `poly test :all` on each Lisp in `:lisps`, `clfmt` format check (when on PATH), `node --check` on `bases/*/static/**/*.js` (when present), and with `--release` builds every project's binary with SBCL. Logs in `target/gate/`, one line per step in `target/gate/summary.txt`. `--fix-format` runs `clfmt -i` on source files and exits (it fails when clfmt is not on PATH). |
+| `scripts/serve.sh` | Web projects: builds the server's binary when a source is newer, and runs it on `PORT` (8080) until Ctrl-C, `kill` or a closed terminal. `SERVER`, `SETTINGS` and `NOTE` at its top are the project's. |
+| `node scripts/browser/look.mjs [--langs=en,id] [--cookie=locale] [--widths=...] <address>...` | Web projects: looks at each address at every width, in every language, with and without reduced motion; pictures in `target/look/`. Exit 0: nothing wrong; 1: something is; 2: it could not look. |
 | `scripts/lisp.sh <sbcl\|ecl> '<form>'` | Runs one Lisp form in a fresh image with the pinned libraries and every brick registered; reads no init files. Exit 0 when the form returns, 1 when it signals an error. |
 | `scripts/notify.sh "<title>" "<message>" [low\|normal\|critical]` | Tells the person at the keyboard an agent finished or needs them (desktop, terminal bell, optional phone push); never fails or blocks. |
 | `scripts/review-pack.sh <N> [--spec <dir>] [--prefix <word>]` | Writes `target/review/<prefix>-<N>.md`: the task's Contract, Handoff and Review, the diff since before `feat(<prefix>-N)`, the gate summary and `AGENTS.md` Section 7. |
