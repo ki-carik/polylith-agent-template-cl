@@ -282,3 +282,28 @@ ROOT as the workspace. Returns :LOADED or :REFUSED."
   (let ((fasl (first (asdf:output-files (asdf:make-operation 'asdf:compile-op)
                                         (asdf:find-component "ws.poly" "model")))))
     (is (uiop:subpathp fasl (merge-pathnames "target/fasls/" ws:*root*)))))
+
+(defun strict-lines (root code)
+  "What a check says about a brick in ROOT whose only file, components/fx/src/core.lisp, has CODE."
+  (let ((path (merge-pathnames "components/fx/src/core.lisp" root)) (ws::*root* root) (lines '()))
+    (ensure-directories-exist path)
+    (with-open-file (out path :direction :output :if-exists :supersede) (write-string code out))
+    (let ((*error-output* (make-broadcast-stream)) (*standard-output* (make-broadcast-stream)))
+      (handler-bind ((warning (lambda (w)
+                                (push (ws::warning-line w) lines)
+                                (let ((r (find-restart 'muffle-warning w))) (when r (invoke-restart r))))))
+        (uiop:delete-file-if-exists (compile-file path))))
+    (reverse lines)))
+
+(test a-warning-names-its-file
+  (let ((root (make-temp-repo "clean")))
+    (unwind-protect
+         (let ((lines (strict-lines root "(defun f (x) 1)
+(defun g () (h-that-nobody-wrote))")))
+           (is (find-if (lambda (line) (and (search "components/fx/src/core.lisp: " line) (search "X" line))) lines)
+               "~s" lines)
+           (is (notany (lambda (line) (search (uiop:native-namestring root) line)) lines))
+           ;; Without a file being compiled there is none to name.
+           (is (equal "WARNING: odd"
+                      (ws::warning-line (make-condition 'simple-warning :format-control "odd")))))
+      (cleanup root))))

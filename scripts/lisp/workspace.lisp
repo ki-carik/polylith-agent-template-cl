@@ -226,7 +226,13 @@ still reported.)"
   #-sbcl nil)
 
 (defun warning-line (w)
-  (one-line (format nil "~:[WARNING~;STYLE-WARNING~]: ~a" (typep w 'style-warning) w)))
+  "One line for the warning W. While a file is compiled it names that file, from the workspace's
+root. Undefined functions have none: they are known only when all files are compiled."
+  (let ((file *compile-file-truename*))
+    (one-line (format nil "~:[WARNING~;STYLE-WARNING~]: ~@[~a: ~]~a" (typep w 'style-warning)
+                      (and file (uiop:native-namestring
+                                 (uiop:enough-pathname file (truename *root*))))
+                      w))))
 
 (defun compile-strictly (systems)
   "Compile and load SYSTEMS from source (the dependencies are already loaded).

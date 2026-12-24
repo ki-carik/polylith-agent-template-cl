@@ -202,7 +202,7 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 
 | Command | What it does |
 |---|---|
-| `scripts/check.sh <system> [--lisp sbcl\|ecl]` | The Red -> Green loop for one system in a fresh Lisp, on every Lisp in `:lisps` (or the one named): strict compile (every warning fails), its FiveAM suite, one line per failure, full log in `target/check/<lisp>/`. |
+| `scripts/check.sh <system> [--lisp sbcl\|ecl]` | The Red -> Green loop for one system in a fresh Lisp, on every Lisp in `:lisps` (or the one named): strict compile (every warning fails), its FiveAM suite, one line per failure (a warning with its file), full log in `target/check/<lisp>/`. |
 | `scripts/poly check \| info \| map [brick] \| test [:all] [--lisp sbcl\|ecl]` | Brick boundaries and structure; the dependency graph; every component's public API; tests of what changed since the last `stable-*` tag. |
 | `scripts/gate.sh [--release \| --fix-format]` | The Clean-Room Pre-Commit Gate: versions, `poly check`, the tool's own tests and `poly test :all` on each Lisp in `:lisps`, the clfmt format check, `node --check` on static JS, and with `--release` every project's binary. `--fix-format` reformats with clfmt (and fails if clfmt is missing). |
 | `scripts/expand.sh <system> '<form>' [--package p] [--all]` | Prints a macro call's expansion. |
