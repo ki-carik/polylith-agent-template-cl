@@ -97,7 +97,11 @@
   "Run BODY with *LOG* writing to target/TOOL/<lisp>/SYSTEM.log. The log is kept
 when BODY is left early, as by QUIT or an error; WITH-OPEN-FILE would delete it."
   `(let ((*log* (open (log-path ,tool ,system) :direction :output
-                                               :if-exists :supersede :if-does-not-exist :create)))
+                                               :if-exists :supersede :if-does-not-exist :create
+                                               ;; Failing checks print any value, also half a
+                                               ;; character (U+D800), where SBCL would stop.
+                                               :external-format #+sbcl '(:utf-8 :replacement #\?)
+                                                                #-sbcl :default)))
      (unwind-protect (progn ,@body)
        (close *log*))))
 

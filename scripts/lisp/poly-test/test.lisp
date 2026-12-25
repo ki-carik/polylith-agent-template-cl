@@ -242,6 +242,29 @@
     (is (equal "kept" (and (probe-file path) (uiop:read-file-string path))))
     (uiop:delete-file-if-exists path)))
 
+(test poly-test-reads-half-a-character
+  ;; ECL prints U+D800 as three octets that are no UTF-8. One such line must not end the whole run.
+  (let* ((root (make-temp-repo "clean")) (script (merge-pathnames "scripts/check.sh" root)))
+    (unwind-protect
+         (progn
+           (ensure-directories-exist script)
+           (with-open-file (out script :direction :output)
+             (format out "#!/bin/sh~%printf 'got \\355\\240\\200\\nFAIL fx.a (ecl): 1 failed\\n'; exit 1~%"))
+           (uiop:run-program (list "chmod" "+x" (namestring script)))
+           (is (equal '("FAIL fx.a (ecl): 1 failed" nil)
+                      (multiple-value-list (ws.poly.cli::run-check root "fx.a" "ecl")))))
+      (cleanup root))))
+
+(test a-log-takes-half-a-character
+  ;; A failing check prints the values it compared, whatever is in them: U+D800 alone has no UTF-8.
+  (let ((path (ws::log-path "poly-test" "half-a-character")))
+    (finishes (ws::with-log ("poly-test" "half-a-character")
+                (format ws::*log* "é~aafter" (code-char #xD800))))
+    (let ((text (uiop:read-file-string path :external-format :latin-1)))
+      (is (uiop:string-prefix-p (map 'string #'code-char '(#xC3 #xA9)) text))
+      (is (uiop:string-suffix-p text "after")))
+    (uiop:delete-file-if-exists path)))
+
 #+sbcl
 (defun load-varying-system (name dir root)
   "Load a system in ROOT/DIR whose package exports more than its defpackage says, with

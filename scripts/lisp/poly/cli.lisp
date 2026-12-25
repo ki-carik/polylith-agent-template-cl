@@ -48,15 +48,25 @@
   (and (>= (length string) (length prefix))
        (string= prefix string :end1 (length prefix) :end2 (length prefix))))
 
+(defun run-program-text (command directory)
+  "The output and exit code of COMMAND. ECL prints half a character (U+D800) as octets that
+are no UTF-8: they become ?, where reading them would stop everything."
+  (multiple-value-bind (output err code)
+      (handler-bind (#+ecl (ext:stream-decoding-error
+                             (lambda (c) (invoke-restart (find-restart 'use-value c) #\?))))
+        (uiop:run-program command :directory directory
+                                  :output :string
+                                  :error-output :output
+                                  :external-format #+sbcl '(:utf-8 :replacement #\?)
+                                                   #-sbcl :default
+                                  :ignore-error-status t))
+    (declare (ignore err))
+    (values output code)))
+
 (defun run-check (root system impl)
   (let ((script (namestring (merge-pathnames "scripts/check.sh" root))))
-    (multiple-value-bind (output err code)
-        (uiop:run-program (list script system "--lisp" impl)
-                          :directory (namestring root)
-                          :output :string
-                          :error-output :output
-                          :ignore-error-status t)
-      (declare (ignore err))
+    (multiple-value-bind (output code)
+        (run-program-text (list script system "--lisp" impl) (namestring root))
       (let ((line (last-line output))
             (ok (zerop code)))
         (values

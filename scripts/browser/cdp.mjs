@@ -83,11 +83,12 @@ export async function openPage(cdp, { width = 390, height = 844, mobile = true, 
     await call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     await call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
+  // Drawings (SVG) have no innerText, so their textContent counts, here and in layoutProblems.
   // Click the first element matching `selector` whose text matches `textRe` (scrolls it into view).
   const clickText = async (selector, textRe) => {
     const r = await ev(`(() => { const re = new RegExp(${JSON.stringify(textRe)}, 'i');
       const el = [...document.querySelectorAll(${JSON.stringify(selector)})]
-        .find(e => re.test(e.innerText.replace(/\\s+/g, ' ')));
+        .find(e => re.test((e.innerText ?? e.textContent).replace(/\\s+/g, ' ')));
       if (!el) return null; el.scrollIntoView({ block: 'center' });
       const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
     if (!r) throw new Error(`no ${selector} matching /${textRe}/`);
@@ -106,7 +107,7 @@ export async function openPage(cdp, { width = 390, height = 844, mobile = true, 
     ev(`(() => [...document.querySelectorAll(${JSON.stringify(selector)})].map(e => {
       if (e.getClientRects().length === 0) return null; // hidden (display: none): not laid out
       const r = e.getBoundingClientRect();
-      return { text: e.innerText.replace(/\\s+/g, ' ').trim().slice(0, 40), w: Math.round(r.width), h: Math.round(r.height),
+      return { text: (e.innerText ?? e.textContent).replace(/\\s+/g, ' ').trim().slice(0, 40), w: Math.round(r.width), h: Math.round(r.height),
         clipped: e.scrollWidth > e.clientWidth + 1, offscreen: r.right > innerWidth + 0.5 || r.left < -0.5,
         small: (e.matches('button, a, input, [role=button]') && (r.width < 44 || r.height < 44)) };
     }).filter(x => x && (x.clipped || x.offscreen || x.small)))()`);

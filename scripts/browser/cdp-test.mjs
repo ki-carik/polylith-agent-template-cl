@@ -45,6 +45,30 @@ test('ev throws when the script throws something that is no error', async () => 
   await assert.rejects(soon(p.ev('(() => { throw 1 })()')), /Uncaught 1/);
 });
 
+// A page of these elements, whose scripts run here. Drawings (SVG) have no innerText.
+const drawn = (elements) => async () => {
+  const run = new Function('document', 'innerWidth', 'expr', 'return eval(expr)');
+  browser((m) => m.method === 'Runtime.evaluate'
+    ? { result: { value: run({ querySelectorAll: () => elements }, 360, m.params.expression) } }
+    : { browserContextId: 'c', targetId: 't', sessionId: 's' });
+  return openPage(await connect('ws://here'));
+};
+const element = (width, text) => ({ ...text, scrollWidth: width, clientWidth: width, matches: () => false, scrollIntoView() {},
+  getClientRects: () => [1], getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, right: width, width, height: 20 }) });
+
+test('layoutProblems looks at drawings too', async () => {
+  const p = await drawn([element(500, { textContent: ' A  chart ' }), element(500, { textContent: '' }),
+    element(500, { innerText: 'Seen', textContent: 'Seen and hidden' }), element(20, { textContent: 'fits' })])();
+  assert.deepEqual((await p.layoutProblems('header *')).map((x) => x.text), ['A chart', '', 'Seen']);
+});
+
+test('clickText finds the text of a drawing, and what comes after one', async () => {
+  const p = await drawn([element(20, { textContent: '' }), element(30, { textContent: 'Go' }), element(40, { innerText: 'Stop' })])();
+  await p.clickText('*', '^go$');
+  await p.clickText('*', '^stop$');
+  await assert.rejects(p.clickText('*', 'nowhere'), /no \* matching/);
+});
+
 test('connect fails when no browser is there', async () => {
   browser(() => ({}));
   await assert.rejects(soon(connect('ws://gone')), /ws:\/\/gone/);

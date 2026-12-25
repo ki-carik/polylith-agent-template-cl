@@ -64,6 +64,8 @@ node my-check.mjs "ws://127.0.0.1:$PORT$WSPATH" http://localhost:3000/
 
 Close each page before you open the next. Pages that stay open go on drawing: 30 animated ones took half as long again, and with heavy ones new pages and screenshots hung after about ten. Keep two open only to check that one person sees what another does.
 
+`clickText` and `layoutProblems` read what a person sees of an element (`innerText`). A drawing (SVG) has none, so there it is `textContent`, which includes a `<title>`: `p.clickText('svg text', '^March$')` clicks a label in a chart.
+
 ```js
 for (const width of [320, 360, 390, 430]) {
   const p = await openPage(cdp, { width, height: 800 });
