@@ -133,7 +133,12 @@ The certificate must be valid and for HOST."
   "Run BODY, but no longer than SECONDS: a server that sends one octet at a time never trips a
 limit on each wait."
   #+sbcl `(sb-sys:with-deadline (:seconds ,seconds) ,@body)
-  #-sbcl `(bt2:with-timeout (,seconds) ,@body))
+  ;; An error may not leave WITH-TIMEOUT: its timer would stay, and interrupt this thread later.
+  #-sbcl `(destructuring-bind (value problem)
+              (bt2:with-timeout (,seconds)
+                (handler-case (list (progn ,@body) nil)
+                  (error (condition) (list nil condition))))
+            (if problem (error problem) value)))
 
 (defun fetch (url &key (resolve #'usocket:get-hosts-by-name) (connect #'connect))
   "The octets at URL, an https address that someone else chose. Signals FETCH-REFUSED, whose text

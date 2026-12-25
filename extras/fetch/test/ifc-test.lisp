@@ -121,3 +121,10 @@
                                                                  (usocket:get-local-port server)
                                                                  :element-type '(unsigned-byte 8)))))))
       (usocket:socket-close server))))
+
+(test a-refusal-leaves-no-timer
+  ;; One that is left would interrupt this thread later, whatever it does then.
+  (reason "https://a.example/")
+  (sleep 1/10)
+  (is (null (remove-if-not (lambda (thread) (search "TIMEOUT" (bt2:thread-name thread)))
+                           (bt2:all-threads)))))

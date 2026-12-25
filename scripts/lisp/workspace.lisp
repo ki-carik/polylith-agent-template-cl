@@ -310,6 +310,14 @@ as failures, then run its FiveAM suite. Exits 0 only when all of it passes."
 ;;; build
 
 #+ecl
+(defun ecl-modules ()
+  "The modules that come with ECL and that libraries here use, such as SOCKETS. A program does
+not hold them: it must load them when it starts."
+  (remove-if-not (lambda (module)
+                   (probe-file (format nil "sys:~(~a~).fas" module)))
+                 (set-difference *modules* '("ASDF" "CMP" "ECL-CDB") :test #'string-equal)))
+
+#+ecl
 (defun ecl-make-program (system)
   "ECL's ASDF 3.1.8 links a program without UIOP, so the binary dies at start
 (\"Package UIOP/IMAGE ... has not been created\"). Build it with make-build:
@@ -323,7 +331,9 @@ load ECL's ASDF (with UIOP) first, then start like an SBCL program-op image."
     (ensure-directories-exist target)
     (asdf:make-build system :type :program :monolithic t
                             :move-here (uiop:pathname-directory-pathname target)
-                            :prologue-code '(let ((*load-verbose* nil)) (require :asdf))
+                            :prologue-code `(let ((*load-verbose* nil))
+                                               (require :asdf)
+                                               (mapc #'require ',(ecl-modules)))
                             :epilogue-code
                             `(progn (setf uiop:*image-dumped-p* :executable)
                                     (uiop:restore-image

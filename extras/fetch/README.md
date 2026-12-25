@@ -63,6 +63,7 @@ They are at the top of `src/core.lisp`.
 - **Letting a library follow redirects.** A public address can redirect to a private one. Here each step is checked like the first.
 - **A connection left open when the certificate is wrong.** `dexador` leaves it open for good (seen in version 20260101): strangers with a bad certificate can use up your server's files. `connect` closes it.
 - **A limit only for each wait.** A server that sends one octet every few seconds never reaches it. `*max-seconds*` holds for the whole.
+- **An error that leaves `bt2:with-timeout` on ECL.** Its timer stays, and interrupts the thread when the time is over, whatever it does by then. `within` catches the error inside and signals it again outside; do the same in your own code.
 - **Looking up a name takes long.** On SBCL the time limit does not reach into the system's resolver. Set `RES_OPTIONS="timeout:2 attempts:1"` in the program's environment.
 - **A proxy.** This uses none, whatever `HTTPS_PROXY` says: a proxy would look the name up itself, after the check.
 - **A switch that allows private addresses for tests.** One day it is on in production. Tests give `fetch` their own `:resolve` and `:connect` instead, as `test/ifc-test.lisp` shows; no user input reaches these.

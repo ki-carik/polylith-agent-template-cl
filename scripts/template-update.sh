@@ -81,9 +81,14 @@ if [ "$BASE" = "$TO" ]; then echo "Already up to date with $(tgit log -1 --forma
 
 # Regular files only (no symlinks), with their mode, at a template revision.
 files_at() { tgit ls-tree -r "$1" -- "${OWNED[@]}" | awk '$1 != "120000" { print $1 "\t" $4 }'; }
-declare -A base_mode to_mode
-while IFS=$'\t' read -r mode path; do base_mode["$path"]="$mode"; done < <(files_at "$BASE")
-while IFS=$'\t' read -r mode path; do to_mode["$path"]="$mode"; done < <(files_at "$TO")
+# By the name each file has here: the names of some hold the top package.
+declare -A base_mode to_mode original
+while IFS=$'\t' read -r mode path; do
+  here="${path//"${O}top_ns${C}"/$NS}"; original["$here"]="$path"; base_mode["$here"]="$mode"
+done < <(files_at "$BASE")
+while IFS=$'\t' read -r mode path; do
+  here="${path//"${O}top_ns${C}"/$NS}"; original["$here"]="$path"; to_mode["$here"]="$mode"
+done < <(files_at "$TO")
 
 conflicts=0; declare -a report
 note() { report+=("$(printf '%-9s %s' "$1" "$2")"); }
@@ -92,8 +97,8 @@ install_theirs() { mkdir -p "$(dirname "$1")"; cp "$2" "$1"; [ "${to_mode[$1]}" 
 mapfile -t paths < <(printf '%s\n' "${!base_mode[@]}" "${!to_mode[@]}" | sort -u)
 for path in "${paths[@]}"; do
   b="$WORK/files/base"; t="$WORK/files/theirs"
-  if [ -n "${base_mode[$path]:-}" ]; then tgit show "$BASE:$path" | fill > "$b"; else : > "$b"; fi
-  if [ -n "${to_mode[$path]:-}" ]; then tgit show "$TO:$path" | fill > "$t"; fi
+  if [ -n "${base_mode[$path]:-}" ]; then tgit show "$BASE:${original[$path]}" | fill > "$b"; else : > "$b"; fi
+  if [ -n "${to_mode[$path]:-}" ]; then tgit show "$TO:${original[$path]}" | fill > "$t"; fi
   if [ -z "${to_mode[$path]:-}" ]; then                      # removed from the template
     if [ ! -e "$path" ]; then continue
     elif cmp -s "$path" "$b"; then rm -- "$path"; note removed "$path"

@@ -12,7 +12,7 @@
 
 (defsystem "{{top_ns}}.fetch/test"
   :description "Tests of the public API of {{top_ns}}.fetch."
-  :depends-on ("{{top_ns}}.fetch" "babel" "fiveam" "flexi-streams" "usocket")
+  :depends-on ("{{top_ns}}.fetch" "babel" "bordeaux-threads" "fiveam" "flexi-streams" "usocket")
   :pathname "test/"
   :components ((:file "ifc-test"))
   :perform (test-op (o c)
