@@ -44,7 +44,7 @@ The Polylith conventions this workspace follows, on the Lisps in `:lisps` (SBCL,
 ├── projects/                    ; Deployable artifacts: each .asd builds one binary
 │   └── hello-cli/
 ├── docs/                        ; PRD template and the real-browser checklist (web bases only)
-└── extras/                      ; Optional: web/ (web server base), settings/ (settings from the environment), fetch/ (component that opens outside addresses), deploy-ec2/ (deploy kit)
+└── extras/                      ; Optional: web/ (web server base), settings/ (settings from the environment), storage/ (data in SQLite), fetch/ (component that opens outside addresses), deploy-ec2/ (deploy kit)
 ```
 
 Every script starts a fresh Lisp through `scripts/lisp.sh`, loads `.qlot/setup.lisp` itself and registers only this workspace's bricks (`.asd` files under `components/`, `bases/`, `development/`, `projects/`). No init files (`~/.sbclrc`, `~/.eclrc`) or global source registries (`~/quicklisp`, `~/common-lisp`) are read, so the result does not depend on the machine's Lisp setup.
@@ -323,6 +323,8 @@ components/payment-live/   {{top_ns}}.payment-live  class live-provider + method
   ```
 
   Do not make a system `{{top_ns}}.payment/cases` or a package `{{top_ns}}.payment.cases` for them: `scripts/poly check` refuses the first ("system-name") and the second ("boundary"), as only `ifc` may be used from outside a brick.
+
+**Stored data** can be split the same way: a version in memory for development and tests, and the real one in SQLite. `extras/storage/` has the SQLite component and such a store to copy; its guide, `components/db/README.md`, also says when a single component is enough.
 
 An address that a user or another server chose is not such a service: any host can be behind it, your own machine too. Use the component in `extras/fetch/`; its `README.md` says when, how, and what goes wrong otherwise.
 

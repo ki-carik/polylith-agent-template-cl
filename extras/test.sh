@@ -19,17 +19,18 @@ git init -q .
 scripts/init.sh demo acme --lisps sbcl,ecl > init.log
 
 # The commands of each README, so that they are tested too.
-for extra in fetch settings web; do
+for extra in fetch settings storage web; do
   awk '/^```bash/ {on=1; next} /^```/ {on=0} on' "extras/$extra/README.md" > "add-$extra.sh"
   bash -euo pipefail "add-$extra.sh" > "add-$extra.log" 2>&1 || { tail -20 "add-$extra.log"; exit 1; }
 done
-sed -i 's/"acme.hello-cli")/"acme.hello-cli" "acme.fetch" "acme.settings" "acme.web")/' development/acme.development.asd
+sed -i 's/"acme.hello-cli")/"acme.hello-cli" "acme.fetch" "acme.settings" "acme.db" "acme.notes-fake" "acme.web")/' development/acme.development.asd
+sed -i 's/("acme.web")/("acme.web" "acme.notes-live")/' projects/server/acme.projects.server.asd
 sed -i 's/:projects ("hello-cli")/:projects ("hello-cli" "server")/' workspace.sexp
 
 scripts/poly check
 pids=()
 for lisp in "$@"; do
-  (code=0; for brick in fetch settings web; do scripts/check.sh "acme.$brick" --lisp "$lisp" || code=1; done; exit $code) &
+  (code=0; for brick in fetch settings db notes notes-fake notes-live web; do scripts/check.sh "acme.$brick" --lisp "$lisp" || code=1; done; exit $code) &
   pids+=($!)
 done
 code=0

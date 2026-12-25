@@ -50,7 +50,7 @@ List ambiguities, contradictions and missing decisions. Ask the user (one batch 
 - **1. Product Summary** from the PRD, plus non-goals, constraints and the **Assumptions** list.
 - **2. Workspace**: libraries (Quicklisp project and system names; each must load on every Lisp in `:lisps`, which `scripts/init.sh` set: change it only if the PRD needs another), Lisp versions, `.gitignore` additions.
 - **3. Component Contracts**: one subsection per component with its `ifc` exports, lambda lists, argument and return shapes, edge cases (nil, empty, invalid, limits) and conditions, precise enough that a test can be written from the text alone.
-- **4. Bases & Projects**: commands, routes and messages (with exact payload shapes), wiring, configuration as environment variables with defaults (one table, in the component `extras/settings/`).
+- **4. Bases & Projects**: commands, routes and messages (with exact payload shapes), wiring, configuration as environment variables with defaults (one table, in the component `extras/settings/`). Data that must be there after a restart: SQLite with `extras/storage/`, unless its `README.md` says that another database fits better; plan each store as its `notes` example, and its tables as steps.
 - **5. UI** (if any): design tokens, target screen sizes (check 320-430 px wide for phones), every user-facing string in every supported language, ASCII wireframes per screen.
 - **6. Operations**: hosting, data that must survive restarts, backups, cost.
 

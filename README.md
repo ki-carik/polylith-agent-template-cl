@@ -220,7 +220,7 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 
 ## Updating from the template
 
-The template keeps improving (fixes to `poly`, the gate, the workflows). It owns these paths in your project: `scripts/`, `.agents/`, `.claude/settings.json`, `.github/workflows/ci.yml`, `AGENTS.md`, `spec/polylith-guide.md`, `spec/batches/TEMPLATE.md`, `docs/browser-testing.md`, `docs/prd-template.md`, `extras/deploy-ec2/`, `extras/fetch/`, `extras/settings/` and `extras/web/`. Everything else (your bricks, `spec/plan.md`, the tracker, `README.md`, `workspace.sexp`, `qlfile`) is yours and never touched.
+The template keeps improving (fixes to `poly`, the gate, the workflows). It owns these paths in your project: `scripts/`, `.agents/`, `.claude/settings.json`, `.github/workflows/ci.yml`, `AGENTS.md`, `spec/polylith-guide.md`, `spec/batches/TEMPLATE.md`, `docs/browser-testing.md`, `docs/prd-template.md`, `extras/deploy-ec2/`, `extras/fetch/`, `extras/settings/`, `extras/storage/` and `extras/web/`. Everything else (your bricks, `spec/plan.md`, the tracker, `README.md`, `workspace.sexp`, `qlfile`) is yours and never touched.
 
 ```bash
 scripts/template-update.sh                  # from the source and commit in .template-version
@@ -251,6 +251,7 @@ Each owned file gets a three-way merge between the template commit you started f
 | `extras/deploy-ec2/` | Optional deploy kit: one small x86_64 EC2 instance running your server project's SBCL binary (built in an Amazon Linux 2023 container, so it runs there), Caddy HTTPS, SSM deploys, settings in Parameter Store. |
 | `extras/fetch/` | Optional component, with tests: opens an address that a user or another server chose, without letting it reach your own machines. Its `README.md` says when you need it. |
 | `extras/settings/` | Optional component, with tests and a guide: every setting of the program in one table, checked at the start; secrets that do not show themselves; settings only for tests that a real server refuses. |
+| `extras/storage/` | Optional components, with tests and a guide whose examples run as tests: data in one SQLite file (statements, transactions, steps that change the tables, backups), and an example store to copy, in memory for tests and in SQLite for real use, that both pass the same cases. |
 | `extras/web/` | Optional web base, with tests and a guide whose examples run as tests: pages, files and JSON, and the project that builds it into one program. Its `README.md` says how to add it. |
 | `extras/test.sh` | In the template only (`init.sh` removes it): tries the optional parts in a new project, on both Lisps. Run it after a change in `extras/`. |
 

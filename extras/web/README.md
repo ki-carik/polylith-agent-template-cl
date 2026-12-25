@@ -24,4 +24,4 @@ sed -i -e 's/^SERVER=.*/SERVER="server"/' -e 's/^SETTINGS=(HOST=localhost)/SETTI
 2. `scripts/check.sh <top>.web` must say `ok`.
 3. `scripts/serve.sh`, then open http://localhost:8080.
 
-Then read `bases/web/README.md`, the guide to pages and JSON, and `components/settings/README.md`, the guide to settings. Their examples run as tests.
+Then read `bases/web/README.md`, the guide to pages and JSON, and `components/settings/README.md`, the guide to settings. Their examples run as tests. For data that stays, add `extras/storage/`.
