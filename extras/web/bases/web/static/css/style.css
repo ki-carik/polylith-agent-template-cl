@@ -1,0 +1,22 @@
+/* Every color, border, shadow, radius and font is a token here (AGENTS.md Section 6). */
+:root {
+  --paper: #ffffff;
+  --ink: #1c2430;
+  --accent: #1f5fa8;
+  --font: system-ui, sans-serif;
+  --gap: 16px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.5 var(--font);
+  overflow-wrap: anywhere;
+}
+
+main { max-width: 640px; margin: 0 auto; padding: var(--gap); }
+h1 { color: var(--accent); }
+button, input { min-height: 44px; min-width: 44px; font: inherit; }

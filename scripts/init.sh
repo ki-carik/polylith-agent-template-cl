@@ -81,6 +81,8 @@ if [ "$LISPS_SEXP" = '("ecl")' ] && [ -d extras/deploy-ec2 ]; then
   echo "Note: extras/deploy-ec2 builds with SBCL; an ECL-only project needs it adapted."
 fi
 
+rm -f extras/test.sh # tests the extras of the template itself
+
 # Where this project came from, so scripts/template-update.sh can bring in later
 # template fixes. Recorded from the clone's git, before you replace it with your own.
 {

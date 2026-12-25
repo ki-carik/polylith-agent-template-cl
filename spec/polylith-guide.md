@@ -44,7 +44,7 @@ The Polylith conventions this workspace follows, on the Lisps in `:lisps` (SBCL,
 ├── projects/                    ; Deployable artifacts: each .asd builds one binary
 │   └── hello-cli/
 ├── docs/                        ; PRD template and the real-browser checklist (web bases only)
-└── extras/                      ; Optional: deploy-ec2/ (deploy kit), fetch/ (component that opens outside addresses)
+└── extras/                      ; Optional: web/ (web server base), fetch/ (component that opens outside addresses), deploy-ec2/ (deploy kit)
 ```
 
 Every script starts a fresh Lisp through `scripts/lisp.sh`, loads `.qlot/setup.lisp` itself and registers only this workspace's bricks (`.asd` files under `components/`, `bases/`, `development/`, `projects/`). No init files (`~/.sbclrc`, `~/.eclrc`) or global source registries (`~/quicklisp`, `~/common-lisp`) are read, so the result does not depend on the machine's Lisp setup.
@@ -355,4 +355,4 @@ Keep the public contract in the code, its docstrings and its tests:
 
 ## 10. Optional: Web Bases
 
-Web is optional and has no build step. When the project has a browser UI, its files are plain JS/HTML/CSS in `bases/<web>/static/` (no bundler, no compiler): design tokens in `bases/<web>/static/css/style.css` `:root` custom properties, pages and scripts next to it. The gate runs `node --check` on `bases/*/static/**/*.js` when any exist. Follow `AGENTS.md` Section 6 and `docs/browser-testing.md` (headless Chromium over CDP) for layout and interaction checks on the release build.
+Web is optional and has no build step. Start from the base in `extras/web/` (its `README.md` says how to add it); then `bases/web/README.md` is the guide to routes, JSON, files, limits and tests. When the project has a browser UI, its files are plain JS/HTML/CSS in `bases/<web>/static/` (no bundler, no compiler): design tokens in `bases/<web>/static/css/style.css` `:root` custom properties, pages and scripts next to it. The gate runs `node --check` on `bases/*/static/**/*.js` when any exist. Follow `AGENTS.md` Section 6 and `docs/browser-testing.md` (headless Chromium over CDP) for layout and interaction checks on the release build.
