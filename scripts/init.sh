@@ -82,6 +82,11 @@ if [ "$LISPS_SEXP" = '("ecl")' ] && [ -d extras/deploy-ec2 ]; then
 fi
 
 rm -f extras/test.sh # tests the extras of the template itself
+# The template's licence is not the project's; one that you put there stays.
+if grep -qs '^MIT No Attribution$' LICENSE && grep -qs '^Copyright 2026 Ki Carik$' LICENSE; then
+  rm LICENSE
+  echo "Removed the template's LICENSE: this project has none until you choose one."
+fi
 
 # Where this project came from, so scripts/template-update.sh can bring in later
 # template fixes. Recorded from the clone's git, before you replace it with your own.

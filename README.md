@@ -88,7 +88,7 @@ Choice [1]:
 
 To skip the question (for scripts or CI), pass `--lisps sbcl,ecl`, `--lisps sbcl` or `--lisps ecl`. The choice is the `:lisps` line in `workspace.sexp`: edit it later to change it, and every script follows.
 
-What `init.sh` does: it replaces the placeholders in every file (`{{PROJECT_NAME}}`, `{{TOP_NS}}` and the lowercase `{{top_ns}}` that Lisp code uses), renames the `.asd` files that carry the placeholder, creates your local `scripts/agents.conf`, and lists the placeholders left for planning to fill. For example:
+What `init.sh` does: it replaces the placeholders in every file (`{{PROJECT_NAME}}`, `{{TOP_NS}}` and the lowercase `{{top_ns}}` that Lisp code uses), renames the `.asd` files that carry the placeholder, creates your local `scripts/agents.conf`, removes the template's `LICENSE` (see [Licence](#licence)), and lists the placeholders left for planning to fill. For example:
 
 ```text
 before                                              after scripts/init.sh acme-shop acme
@@ -282,3 +282,9 @@ On Windows, clone with symlinks enabled (`git config --global core.symlinks true
 - **Fake what you do not have yet.** Put each external service behind a protocol component with a fake implementation that `development/` loads; only the live implementation waits for keys.
 - **Headless agents run unattended** with your user's rights: use them only in repos you trust and without production credentials in the environment.
 - **Repo files never name AI vendors or models**: they say tiers; the mapping lives in the gitignored `scripts/agents.conf`.
+
+## Licence
+
+The template is under [MIT-0](https://spdx.org/licenses/MIT-0.html): use, change and share it as you like, also in closed projects, without naming it. It comes without any warranty.
+
+That is the licence of the template, not of what you make with it. `scripts/init.sh` removes the `LICENSE` file, so a new project has none: nobody else may use its code until you add one. For a project that you want to share, [choosealicense.com](https://choosealicense.com) helps to choose. The libraries in `qlfile` have licences of their own.

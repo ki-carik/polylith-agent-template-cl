@@ -17,6 +17,7 @@ trap '[ -n "$KEEP" ] && echo "The project: $P" || rm -rf "$P"' EXIT
 cd "$P"
 git init -q .
 scripts/init.sh demo acme --lisps sbcl,ecl > init.log
+[ ! -e LICENSE ] || { echo "FAIL init.sh left the licence of the template in the project"; exit 1; }
 
 # The commands of each README, so that they are tested too.
 for extra in fetch settings storage web; do
