@@ -78,7 +78,23 @@ find_base() {
 }
 if [ -z "$BASE" ] || ! tgit cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="$(find_base)"; fi
 BASE="$(tgit rev-parse "$BASE")"
-if [ "$BASE" = "$TO" ]; then echo "Already up to date with $(tgit log -1 --format=%h "$TO")."; exit 0; fi
+write_version() {
+  {
+    echo "# The template this project came from; scripts/template-update.sh reads and updates it."
+    echo "source $FROM"
+    echo "commit $TO"
+    echo "project-name $NAME"
+    echo "top-package $NS"
+  } > .template-version
+}
+if [ "$BASE" = "$TO" ]; then
+  echo "Already up to date with $(tgit log -1 --format=%h "$TO")."
+  # A project made with GitHub's "Use this template" noted its own address and commit.
+  if [ "$(meta source)" != "$FROM" ] || [ "$(meta commit)" != "$TO" ]; then
+    write_version; echo "Wrote .template-version (commit it): updates now come from $FROM."
+  fi
+  exit 0
+fi
 
 # Regular files only (no symlinks), with their mode, at a template revision.
 files_at() { tgit ls-tree -r "$1" -- "${OWNED[@]}" | awk '$1 != "120000" { print $1 "\t" $4 }'; }
@@ -118,13 +134,7 @@ for path in "${paths[@]}"; do
   else note CONFLICT "$path"; conflicts=$((conflicts + 1)); fi
 done
 
-{
-  echo "# The template this project came from; scripts/template-update.sh reads and updates it."
-  echo "source $FROM"
-  echo "commit $TO"
-  echo "project-name $NAME"
-  echo "top-package $NS"
-} > .template-version
+write_version
 
 echo "Template $(tgit log -1 --format=%h "$BASE") -> $(tgit log -1 --format='%h %s' "$TO"):"
 if [ ${#report[@]} -eq 0 ]; then echo "  nothing to change"; else printf '  %s\n' "${report[@]}"; fi

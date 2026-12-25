@@ -48,11 +48,11 @@ clfmt < /dev/null && echo clfmt ok
 ### Step 1: make your project from the template
 
 ```bash
-git clone --depth 1 <template-repo-url> acme-shop
+git clone --depth 1 https://github.com/ki-carik/polylith-agent-template-cl.git acme-shop
 cd acme-shop
 ```
 
-Keep the template's `.git` until Step 2 has run: `init.sh` records the template's URL and commit in `.template-version`, which `scripts/template-update.sh` uses later. (On GitHub you can also press **Use this template** and clone the new repository; then pass `--from <template-repo-url>` the first time you update.)
+Keep the template's `.git` until Step 2 has run: `init.sh` records the template's URL and commit in `.template-version`, which `scripts/template-update.sh` uses later. (On GitHub you can also press **Use this template** and clone the new repository; then run `scripts/template-update.sh --from https://github.com/ki-carik/polylith-agent-template-cl.git` once, after Step 2 is committed: it notes where updates come from.)
 
 ### Step 2: name it and choose the Lisps: `scripts/init.sh <project-name> <top-package>`
 
