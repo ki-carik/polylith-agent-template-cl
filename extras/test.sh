@@ -55,7 +55,9 @@ for lisp in "$@"; do
   if [ "$answer" = ok ]; then echo "ok server program ($lisp)"
   else echo "FAIL server program ($lisp): $(head -c 300 "server-$lisp.log")"; code=1; fi
   kill "$server" 2>/dev/null || true
-  wait "$server" 2>/dev/null || true
+  if ! wait "$server" 2>/dev/null || [ "$(tail -1 "server-$lisp.log")" != "Stopped." ]; then
+    echo "FAIL server program ($lisp): not stopped in good order by kill"; code=1
+  fi
   rm -rf projects/server/bin
 done
 exit $code

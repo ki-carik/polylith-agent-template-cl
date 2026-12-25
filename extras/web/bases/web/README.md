@@ -168,7 +168,7 @@ To send the browser elsewhere: `(list 303 '(("Location" . "/notes")) "")`. Send 
 
 Add your own to the table in `components/settings/src/table.lisp`; `components/settings/README.md` is the guide. `run` in `src/core.lisp` takes them and hands the values on.
 
-`kill` and Ctrl-C end it: no new requests, up to 5 seconds for those that run, exit code 0. With ECL, `kill` ends it at once.
+`kill` and Ctrl-C end it: no new requests, up to 5 seconds for those that run, exit code 0.
 
 **On a server, keep `HOST` at `localhost` and put a proxy in front** (Caddy in `extras/deploy-ec2/`): it does HTTPS and limits the size of headers, which this base does not. Point its health check at `/health`.
 

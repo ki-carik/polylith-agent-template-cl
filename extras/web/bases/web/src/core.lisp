@@ -29,13 +29,16 @@ the name of a variable, which is read at each request, so that a route changed a
 (defvar *told-to-stop* nil "Set by kill and Ctrl-C.")
 
 (defun wait-until-told ()
-  "Return after kill or Ctrl-C. With ECL, kill ends the program at once."
+  "Return after kill or Ctrl-C."
   #+sbcl (dolist (signal (list sb-unix:sigterm sb-unix:sigint))
            (sb-sys:enable-interrupt signal (lambda (signal info context)
                                              (declare (ignore signal info context))
                                              (setf *told-to-stop* t))))
-  (handler-case (loop until *told-to-stop* do (sleep 1/10))
-    #+ecl (ext:interactive-interrupt () nil)))
+  ;; Else ECL opens its debugger, in a thread of its own, at Ctrl-C.
+  #+ecl (dolist (signal (list ext:+sigterm+ ext:+sigint+))
+          (ext:catch-signal signal :catch)
+          (ext:set-signal-handler signal (lambda () (setf *told-to-stop* t))))
+  (loop until *told-to-stop* do (sleep 1/10)))
 
 (defun run (settings)
   "Serve with SETTINGS until told to stop."
