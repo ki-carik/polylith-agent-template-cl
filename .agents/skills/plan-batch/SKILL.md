@@ -50,5 +50,7 @@ is in it or named in its **Read only** list, so it never scans the repository.
    performance). The reviewer is always `higher-tier model`.
 7. Check: write invisible characters as escapes (`U+00A0`), never raw; no vendor or
    model names in any repo file; the Contract matches `spec/plan.md` exactly.
-8. Commit only the spec files: `git commit -m "docs(spec): plan batch N <summary>"`.
+8. Bring `START-HERE.md` up to date (`AGENTS.md` Section 5): the next step, what was
+   decided, what waits for the person or is to be decided later.
+9. Commit only the spec files and `START-HERE.md`: `git commit -m "docs(spec): plan batch N <summary>"`.
    Then tell the user the batch number and that `run-batches N` will execute it.

@@ -39,5 +39,9 @@ Whenever you stop to wait for the person, first run
 to batch numbers and a status: no code, paths or secrets, since a phone push leaves
 the machine. Never run `git push`. Never deploy.
 
+When a batch failed or needs the person, write what is blocked and what they must do into
+`START-HERE.md`, "Waiting for you", and commit it (`docs: batch N waits for ...`). When the
+script noted that a review left `START-HERE.md` as it was, bring it up to date yourself.
+
 End with a short report per batch: commits, what the reviewer found and fixed, the gate
 result, and anything left open for the person.

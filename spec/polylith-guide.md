@@ -14,6 +14,7 @@ The Polylith conventions this workspace follows, on the Lisps in `:lisps` (SBCL,
 ├── .lisp-versions               ; SBCL and ECL versions: CI installs both, the gate checks those in :lisps
 ├── .gitignore                   ; .qlot/, *.fasl, *.fas, target/, .swank-port, .swank-pid, projects/*/bin/, data/, scripts/agents.conf
 ├── .github/workflows/ci.yml     ; Runs scripts/gate.sh --release on every push
+├── START-HERE.md                ; One page: where the work stands, the next step, what waits for the person
 ├── scripts/
 │   ├── check.sh                 ; Red -> Green loop for one system (each Lisp in :lisps, or --lisp)
 │   ├── expand.sh                ; Print a macro call's expansion
@@ -243,7 +244,7 @@ External libraries are pinned with Qlot: `qlfile` lists Quicklisp projects, `qlf
 | `scripts/poly info` | Table of components, bases, projects and change status. |
 | `scripts/poly map [brick]` | Prints every component's `ifc` exports with lambda lists and docstrings, without opening the brick's files. |
 | `scripts/poly test [:all] [--lisp sbcl\|ecl]` | Runs `check.sh` on the affected systems: bricks changed since the latest `stable-*` tag plus their dependents. It tests all systems with `:all`, when there is no tag, or after a change to `qlfile`, `qlfile.lock`, `.lisp-versions`, `workspace.sexp`, `scripts/check.sh`, `scripts/lisp.sh` or `scripts/lisp/`. By default on each Lisp in `:lisps`; `--lisp` names one. |
-| `scripts/gate.sh [--release\|--fix-format]` | The Clean-Room Pre-Commit Gate: `.lisp-versions` check, `poly check`, `check.sh ws.poly` and `poly test :all` on each Lisp in `:lisps`, `clfmt` format check (when on PATH), `node --check` on `bases/*/static/**/*.js` (when present), and with `--release` builds every project's binary with SBCL. Logs in `target/gate/`, one line per step in `target/gate/summary.txt`. `--fix-format` runs `clfmt -i` on source files and exits (it fails when clfmt is not on PATH). |
+| `scripts/gate.sh [--release\|--fix-format]` | The Clean-Room Pre-Commit Gate: `.lisp-versions` check, a warning when `START-HERE.md` is longer than a page, `poly check`, `check.sh ws.poly` and `poly test :all` on each Lisp in `:lisps`, `clfmt` format check (when on PATH), `node --check` on `bases/*/static/**/*.js` (when present), and with `--release` builds every project's binary with SBCL. Logs in `target/gate/`, one line per step in `target/gate/summary.txt`. `--fix-format` runs `clfmt -i` on source files and exits (it fails when clfmt is not on PATH). |
 | `scripts/serve.sh` | Web projects: builds the server's binary when a source is newer, and runs it on `PORT` (8080) until Ctrl-C, `kill` or a closed terminal. `SERVER`, `SETTINGS` and `NOTE` at its top are the project's. |
 | `node scripts/browser/look.mjs [--langs=en,id] [--cookie=locale] [--widths=...] <address>...` | Web projects: looks at each address at every width, in every language, with and without reduced motion; pictures in `target/look/`. Exit 0: nothing wrong; 1: something is; 2: it could not look. |
 | `scripts/lisp.sh <sbcl\|ecl> '<form>'` | Runs one Lisp form in a fresh image with the pinned libraries and every brick registered; reads no init files. Exit 0 when the form returns, 1 when it signals an error. |

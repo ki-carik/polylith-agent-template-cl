@@ -118,6 +118,7 @@ The first run compiles every library on each chosen Lisp and takes a few minutes
 
 ```text
 ok    versions
+ok    START-HERE.md
 ok    poly check
 ok    check ws.poly (sbcl)
 ok    check ws.poly (ecl)
@@ -173,6 +174,7 @@ Open your strongest agent in the repo and run the `prd-to-plan` workflow: type `
 - designs the bricks, picks and pins the libraries, and writes `spec/plan.md` with a requirements-to-batch table;
 - fills `AGENTS.md` Sections 4 and 6;
 - writes one task file per batch in `spec/batches/` and a row per batch in `spec/batches.md`, keeping each batch to about 800 changed lines at most (bigger ones cost far more; see "Lessons baked in");
+- writes where the project stands and the next step into `START-HERE.md`;
 - commits `docs(spec): ...`.
 
 Read `spec/plan.md` and a few task files before going on: this is the cheapest moment to change your mind. Split any batch that looks big.
@@ -191,6 +193,7 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 
 ### Step 9: afterwards
 
+- **Coming back after a break:** open `START-HERE.md`, or ask your agent "What is next?". It is one page: where the project is, what you can try, the one next step, what waits for you, what is decided, and what is to be decided later and when. Planning and every review bring it up to date. You may edit it too: a decision you write there counts.
 - **Read the result:** `git log --oneline`, then each task file's **Review notes**, especially "Open for the product owner".
 - **Push when you're happy.** CI (`.github/workflows/ci.yml`) runs the same gate on every push. Batches never push or deploy.
 - **Deploy, if you want a server on AWS:** follow `extras/deploy-ec2/README.md` (one EC2 instance, HTTPS, deploys with one command). Delete `extras/deploy-ec2/` if you host elsewhere.
@@ -224,7 +227,7 @@ scripts/template-update.sh                  # from the source and commit in .tem
 scripts/template-update.sh --from ../polylith-agent-template-cl   # another location (path or URL)
 ```
 
-Each owned file gets a three-way merge between the template commit you started from, the newer template and your copy, with your project name and top package filled in first. So your own edits (a planned product rule in `AGENTS.md`, a tweak to `gate.sh`) are kept, and a line both sides changed is marked `<<<<<<< yours ... >>>>>>> template` for you to resolve. It needs a clean working tree, commits nothing and updates `.template-version`; then `git diff`, resolve conflicts, `scripts/gate.sh --release`, commit. An update can bring new `scripts/poly check` rules that report wiring your project already had: `spec/polylith-guide.md` Section 5 says how to fix each. Projects without `.template-version` (made before it existed) first copy `scripts/template-update.sh` from the template, then run it with `--from`; it finds the template commit that best matches your first commit.
+Each owned file gets a three-way merge between the template commit you started from, the newer template and your copy, with your project name and top package filled in first. So your own edits (a planned product rule in `AGENTS.md`, a tweak to `gate.sh`) are kept, and a line both sides changed is marked `<<<<<<< yours ... >>>>>>> template` for you to resolve. It needs a clean working tree, commits nothing and updates `.template-version`; then `git diff`, resolve conflicts, `scripts/gate.sh --release`, commit. An update can bring new `scripts/poly check` rules that report wiring your project already had: `spec/polylith-guide.md` Section 5 says how to fix each. A project made before `START-HERE.md` existed gets the rules for it, not the file: ask your agent to write it. Projects without `.template-version` (made before it existed) first copy `scripts/template-update.sh` from the template, then run it with `--from`; it finds the template commit that best matches your first commit.
 
 ## What is inside
 
@@ -237,6 +240,8 @@ Each owned file gets a three-way merge between the template commit you started f
 | `scripts/` | The commands above, `scripts/lisp/workspace.lisp` (bootstrap for every Lisp process), `scripts/lisp/poly/` (the `poly` tool and its tests), `agent.sh` and `agents.conf.example` (tier to agent mapping), `init.sh`, `template-update.sh`. |
 | `AGENTS.md` | Rules every agent reads first: Polylith invariants, Red -> Green -> Refactor with `check.sh`, the gate, the batch loop, the review checklist, and slots for your product and UI rules. |
 | `spec/polylith-guide.md` | How bricks are built here: layout, the `hello` files quoted, `.asd` patterns, `poly`, the dev lifecycle, fake vs live implementations, contracts with `check-type`/conditions/CLOS, pitfalls. |
+| `START-HERE.md` | One page on where the work stands, for you and for the next agent session; `AGENTS.md` Section 5 has its rules. |
+| `spec/found.md` | Faults found in libraries, tools or the template while working, and whether they are fixed. |
 | `spec/plan.md` | Spec skeleton the planner fills: requirements table, product summary, libraries, one contract per brick, bases and projects, UI, operations. |
 | `spec/batches.md`, `spec/batches/` | The tracker, Batch 1 (workspace check and library pins) and `TEMPLATE.md` for every later task file. |
 | `.agents/skills/` (`prd-to-plan`, `plan-batch`, `run-batches`) + `docs/prd-template.md` | The workflows, as plain `SKILL.md` instructions any agent can follow. |
@@ -269,6 +274,7 @@ On Windows, clone with symlinks enabled (`git config --global core.symlinks true
 - **Name things exactly in task files.** Task files that list the files, functions and edge cases to read and test produce far better batches than ones that describe intent, and they keep each agent from scanning the whole repository.
 - **Test in a real browser, on the release build, at 320-430px, in every language** when there is a UI. Unit tests miss layout bugs.
 - **Leftover processes** (Swank servers, dev servers, headless browsers) pile up unless every step stops what it started, by its PID file, never by a pattern.
+- **One page says where the work stands.** In a 29-batch project, `START-HERE.md` let the owner come back at any time and continue. It also grew to 2,260 words and asked for things already done. So it has a length limit, fixed owners (the planner and the reviewer), and rules against copying what goes stale.
 - **Fake what you do not have yet.** Put each external service behind a protocol component with a fake implementation that `development/` loads; only the live implementation waits for keys.
 - **Headless agents run unattended** with your user's rights: use them only in repos you trust and without production credentials in the environment.
 - **Repo files never name AI vendors or models**: they say tiers; the mapping lives in the gitignored `scripts/agents.conf`.

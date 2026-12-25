@@ -56,6 +56,8 @@ List ambiguities, contradictions and missing decisions. Ask the user (one batch 
 
 `AGENTS.md`: fill Section 4 (product, safety and security invariants) and Section 6 (UI invariants, or delete it when there is no UI) with short, testable NON-NEGOTIABLE rules from the PRD and your security defaults. Remove placeholder lines you do not use.
 
+`START-HERE.md` (parts and rules: `AGENTS.md` Section 5): what the product is, that it is planned and not built, the first batch as the next step, what you wait for from the person (keys, accounts, an answer marked `(unconfirmed)`), the decisions made while planning, and under "To decide later" every open question with the batch or milestone at which it comes up.
+
 ## 6. Cut the batches
 
 The workspace skeleton already exists and passes `scripts/gate.sh`. Keep Batch 1 (`spec/batches/01-workspace.md`: workspace check & library pins), filling in the chosen libraries. Then order by dependency:
@@ -83,7 +85,7 @@ Each batch is a task file `spec/batches/NN-<slug>.md` written from `TEMPLATE.md`
 
 ## 8. Commit and report
 
-Commit only `AGENTS.md`, `spec/plan.md`, `spec/batches.md` and `spec/batches/`:
+Commit only `AGENTS.md`, `START-HERE.md`, `spec/plan.md`, `spec/batches.md` and `spec/batches/`:
 `git commit -m "docs(spec): plan <project> from PRD"` (or `docs(spec): plan batches N-M from PRD changes`).
 
 Report to the user: a one-paragraph architecture summary (bricks and how they depend), the assumptions you made, open questions, and the batch list (number, scope, executor tier). Next step: the run-batches workflow for batches 1 to <last> (or the new range).

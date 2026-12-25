@@ -11,7 +11,7 @@
 #      further run one tier higher, up to higher-tier model.
 #   2. reviewer (skipped if Reviewed is ticked), starting from scripts/review-pack.sh:
 #      must commit "review(<prefix>-N): ...", tick Reviewed and tag stable-<prefix>-N.
-#      Retried once.
+#      Retried once. Says so when the review left START-HERE.md as it was.
 #   3. stops what the step left running (scripts/repl.sh, target/pids/*.pid) and
 #      notifies (scripts/notify.sh). Agents run with NOTIFY_QUIET=1.
 # Agent output: target/runs/<prefix>-N-<step>-<try>.log (never read by a model
@@ -119,16 +119,21 @@ execute() { # <batch>
 }
 
 review() { # <batch>
-  local n="$1" task tier try instruction pack
+  local n="$1" task tier try instruction pack before
+  before="$(git rev-parse HEAD)"
   task="$(task_file "$n")"
   tier="$(field "$n" 4)"
   pack="$(scripts/review-pack.sh "$n" --spec "$SPEC" --prefix "$PREFIX")" ||
     fail "$n" "could not build the review pack"
-  instruction="Read AGENTS.md and $pack (the review pack for batch $n; its task file is $task). Review and fix batch $n as AGENTS.md Section 5 step 3 says, starting from that pack: fill the task's Review notes, tick Reviewed for batch $n in $TRACKER, commit \"review($PREFIX-$n): <summary>\", then git tag stable-$PREFIX-$n. Do not push or deploy."
+  instruction="Read AGENTS.md and $pack (the review pack for batch $n; its task file is $task). Review and fix batch $n as AGENTS.md Section 5 step 3 says, starting from that pack: fill the task's Review notes, tick Reviewed for batch $n in $TRACKER, bring START-HERE.md up to date, commit \"review($PREFIX-$n): <summary>\", then git tag stable-$PREFIX-$n. Do not push or deploy."
   for try in 1 2; do
     run_agent "$n" review "$try" "$tier" "$instruction"
     if ticked "$n" 6 && [[ "$(last_subject)" == "review($PREFIX-$n):"* ]] &&
        git rev-parse -q --verify "refs/tags/stable-$PREFIX-$n" >/dev/null && clean_tree; then
+      # Not worth another run, but somebody should know.
+      if [ -f START-HERE.md ] && git diff --quiet "$before" HEAD -- START-HERE.md; then
+        say "note: the review of batch $n left START-HERE.md as it was; check that it still says what is true"
+      fi
       return 0
     fi
   done

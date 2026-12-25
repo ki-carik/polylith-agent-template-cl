@@ -12,6 +12,8 @@ In a batch (executor or reviewer):
 3. Do not read library sources (`.qlot/`) or the web unless the task says so. If something you need is missing from the task, say so in the Handoff.
 4. Stay strictly within your batch's scope. Do not implement future batches early or refactor unrelated bricks.
 
+When the person starts, comes back or asks what is next: read `START-HERE.md` first and answer as Section 5 says ("Where the work stands"). Agents in a batch do not need it; the reviewer updates it at the end.
+
 Planning (`prd-to-plan`, `plan-batch`) reads `spec/plan.md` and the guide as its workflow file says. Outside batches, `spec/polylith-guide.md` is the reference for how bricks are built.
 
 ---
@@ -113,9 +115,21 @@ When the user names one of these — as `/name args`, `$name args`, "run name ..
 3. **Review & Fix** (`higher-tier model`, in a fresh context):
    - `scripts/review-pack.sh N` writes `target/review/batch-N.md`: the task's Contract, Handoff and Review list, the diff since the commit before `feat(batch-N)` (lockfiles left out), the executor's gate summary, and Section 7. Start from that file; open other files only where the diff points.
    - Work through Section 7. Fix defects, missing edge-case tests and boundary leaks test-first (Red evidence for each).
-   - Run the gate, fill the task's **Review notes**, tick `Reviewed` in the tracker row, commit `review(batch-N): <summary>`, and tag it `git tag stable-batch-N` (`stable-*` tags mark the last verified state).
+   - Run the gate, fill the task's **Review notes**, tick `Reviewed` in the tracker row, bring `START-HERE.md` (below) and `spec/found.md` up to date, commit `review(batch-N): <summary>`, and tag it `git tag stable-batch-N` (`stable-*` tags mark the last verified state).
 4. Every process a step starts, the step stops: `scripts/repl.sh stop`, and any server or browser whose PID it wrote to `target/pids/<name>.pid`.
 5. **Never** `git push`, deploy, or touch production from a batch unless the task file says so.
+
+### Where the work stands: `START-HERE.md`
+One page (at most 700 words; the gate warns above that) in plain words, for the person and for the next session. Its parts, in this order: **What this is**, **Where we are**, **What you can try now** (the command or address, and what one should see), **Next step** (one), **Waiting for you**, **Decided**, **To decide later** (a table: what, when it comes up), **Where things are**.
+
+- **Reading it**: compare it with `git log --oneline -5` and the tracker, then tell the person in a few sentences where we are and the one next step. Raise each row of "To decide later" whose moment has come, without being asked: one question at a time, with your recommendation.
+- **Who updates it**: the planner, in the planning commit; the reviewer, in the review commit; any other session that decides or finishes something, before it ends. An executor does not: what it finds goes into the Handoff.
+- **What is true now**: rewrite, do not add. Remove what is done, answered or decided otherwise; git keeps the history. Do not list the batches one by one: the tracker does.
+- **Nothing that goes stale unseen**: write how to see a thing, not a copy of it: "push the commits (`git status` says how many)", not "push eleven commits".
+- **Decided**: one line each, with the reason, for what the person decided and somebody could undo by mistake. Details belong in `spec/plan.md`.
+- **Faults in libraries, tools or the template**: a row in `spec/found.md`.
+
+If the project has no `START-HERE.md`, write one with these parts.
 
 ---
 
@@ -142,5 +156,5 @@ Web is optional. Section 6 and `docs/browser-testing.md` apply only when the pro
 6. **Safety** (Section 4): untrusted input never reaches the Lisp reader; `*read-eval*` stays nil; secrets never reach logs, errors or git; an address that someone else chose is opened only by the component for it, with tests for private addresses, redirects and limits.
 7. **Edge cases**: tests cover nil, empty, wrong type, limits, and every condition the contract signals.
 8. **Macros**: the expected and real expansion are in the Handoff; tests show each argument is evaluated once and no user variable is captured.
-9. **Hygiene**: no build output committed; no vendor or model names in repo files; every process the step started is stopped.
+9. **Hygiene**: no build output committed; no vendor or model names in repo files; every process the step started is stopped; `START-HERE.md` says what is true after this batch.
 10. **Gate**: `scripts/gate.sh --release` passes from a cold shell.

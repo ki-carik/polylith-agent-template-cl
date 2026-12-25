@@ -48,4 +48,4 @@ Executor: `mid-tier model` · Reviewer: `higher-tier model` · Plan: `spec/plan.
 - Verified:
 - Defects fixed: (each with its test name and Red evidence)
 - Gate:
-- Open for the product owner:
+- Open for the product owner: (also in `START-HERE.md`: "Waiting for you" or "To decide later")

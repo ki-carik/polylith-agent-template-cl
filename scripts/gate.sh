@@ -2,7 +2,7 @@
 # The Clean-Room Pre-Commit Gate: the one command every batch, reviewer, human
 # and CI runs before a commit. Cold processes only; stops at the first failure.
 #
-#   scripts/gate.sh               # versions, poly check/test on each Lisp in :lisps, format, js
+#   scripts/gate.sh               # versions, START-HERE.md's length, poly check/test on each Lisp in :lisps, format, js
 #   scripts/gate.sh --release     # also build each project's binary (SBCL if in :lisps, else ECL)
 #   scripts/gate.sh --fix-format  # run clfmt -i on source files, then exit
 #
@@ -110,6 +110,15 @@ else
     version_msg="${version_msg:+$version_msg; }$warning"
   done
   say "warn  versions  ($version_msg)"
+fi
+
+# One page that says where the work stands. Too long is no error: nobody would read it.
+if [ ! -f START-HERE.md ]; then
+  say "skip  START-HERE.md  (there is none; AGENTS.md Section 5 says what it holds)"
+elif words="$(wc -w < START-HERE.md)" && [ "$words" -gt 700 ]; then
+  say "warn  START-HERE.md  ($words words, more than one page of 700: remove what is done, move details to spec/)"
+else
+  say "ok    START-HERE.md"
 fi
 
 run_step "poly check" "$LOGS/poly-check.log" scripts/poly check
