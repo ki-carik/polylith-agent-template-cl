@@ -45,11 +45,12 @@ test('ev throws when the script throws something that is no error', async () => 
   await assert.rejects(soon(p.ev('(() => { throw 1 })()')), /Uncaught 1/);
 });
 
-// A page of these elements, whose scripts run here. Drawings (SVG) have no innerText.
-const drawn = (elements) => async () => {
+// A page of these elements on a screen 360 wide, whose scripts run here. A phone's browser widens
+// innerWidth to what is on the page. Drawings (SVG) have no innerText.
+const drawn = (elements, innerWidth = 360) => async () => {
   const run = new Function('document', 'innerWidth', 'expr', 'return eval(expr)');
   browser((m) => m.method === 'Runtime.evaluate'
-    ? { result: { value: run({ querySelectorAll: () => elements }, 360, m.params.expression) } }
+    ? { result: { value: run({ querySelectorAll: () => elements, documentElement: { clientWidth: 360 } }, innerWidth, m.params.expression) } }
     : { browserContextId: 'c', targetId: 't', sessionId: 's' });
   return openPage(await connect('ws://here'));
 };
@@ -60,6 +61,11 @@ test('layoutProblems looks at drawings too', async () => {
   const p = await drawn([element(500, { textContent: ' A  chart ' }), element(500, { textContent: '' }),
     element(500, { innerText: 'Seen', textContent: 'Seen and hidden' }), element(20, { textContent: 'fits' })])();
   assert.deepEqual((await p.layoutProblems('header *')).map((x) => x.text), ['A chart', '', 'Seen']);
+});
+
+test('layoutProblems reports what is wider than the screen, also when the page grew with it', async () => {
+  const p = await drawn([element(500, { innerText: 'Wide' }), element(360, { innerText: 'Fits' })], 500)();
+  assert.deepEqual((await p.layoutProblems('p')).map((x) => [x.text, x.offscreen]), [['Wide', true]]);
 });
 
 test('clickText finds the text of a drawing, and what comes after one', async () => {

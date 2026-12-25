@@ -66,6 +66,16 @@ Close each page before you open the next. Pages that stay open go on drawing: 30
 
 `clickText` and `layoutProblems` read what a person sees of an element (`innerText`). A drawing (SVG) has none, so there it is `textContent`, which includes a `<title>`: `p.clickText('svg text', '^March$')` clicks a label in a chart.
 
+`layoutProblems(selector)` gives one row for each element with a fault, and `[]` when there is none: `{ text, w, h, clipped, offscreen, small }`.
+
+| Fault | Means |
+|---|---|
+| `clipped` | what is inside is wider than the element |
+| `offscreen` | it goes past the left or right edge of the screen, also when a phone's browser widened the page to fit it |
+| `small` | a button, link or input below 44x44 |
+
+It looks only at what the selector names; `look.mjs` looks at the whole page. A page without `<meta name="viewport" content="width=device-width, initial-scale=1">` is laid out 980 wide on a phone, so nothing is `offscreen` there and everything is tiny: put that line in every page.
+
 ```js
 for (const width of [320, 360, 390, 430]) {
   const p = await openPage(cdp, { width, height: 800 });
