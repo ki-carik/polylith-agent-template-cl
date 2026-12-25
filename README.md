@@ -203,7 +203,7 @@ The script retries a failed step once, then moves it up a tier. You get a deskto
 | Command | What it does |
 |---|---|
 | `scripts/check.sh <system> [--lisp sbcl\|ecl]` | The Red -> Green loop for one system in a fresh Lisp, on every Lisp in `:lisps` (or the one named): strict compile (every warning fails), its FiveAM suite, one line per failure (a warning with its file), full log in `target/check/<lisp>/`. |
-| `scripts/poly check \| info \| map [brick] \| test [:all] [--lisp sbcl\|ecl]` | Brick boundaries and structure; the dependency graph; every component's public API; tests of what changed since the last `stable-*` tag. |
+| `scripts/poly check \| info \| map [brick] \| test [:all] [--lisp sbcl\|ecl]` | Brick boundaries, structure and wiring (undeclared dependencies, bricks missing from `development/`, a fake in a deployable project); the dependency graph; every component's public API; tests of what changed since the last `stable-*` tag. |
 | `scripts/gate.sh [--release \| --fix-format]` | The Clean-Room Pre-Commit Gate: versions, `poly check`, the tool's own tests and `poly test :all` on each Lisp in `:lisps`, the clfmt format check, `node --check` on static JS, and with `--release` every project's binary. `--fix-format` reformats with clfmt (and fails if clfmt is missing). |
 | `scripts/expand.sh <system> '<form>' [--package p] [--all]` | Prints a macro call's expansion. |
 | `scripts/repl.sh start \| port \| stop \| restart` | A Swank server with every brick loaded, for your editor (SLIME, SLY, Lem). Agents don't need it. |
@@ -224,7 +224,7 @@ scripts/template-update.sh                  # from the source and commit in .tem
 scripts/template-update.sh --from ../polylith-agent-template-cl   # another location (path or URL)
 ```
 
-Each owned file gets a three-way merge between the template commit you started from, the newer template and your copy, with your project name and top package filled in first. So your own edits (a planned product rule in `AGENTS.md`, a tweak to `gate.sh`) are kept, and a line both sides changed is marked `<<<<<<< yours ... >>>>>>> template` for you to resolve. It needs a clean working tree, commits nothing and updates `.template-version`; then `git diff`, resolve conflicts, `scripts/gate.sh --release`, commit. Projects without `.template-version` (made before it existed) first copy `scripts/template-update.sh` from the template, then run it with `--from`; it finds the template commit that best matches your first commit.
+Each owned file gets a three-way merge between the template commit you started from, the newer template and your copy, with your project name and top package filled in first. So your own edits (a planned product rule in `AGENTS.md`, a tweak to `gate.sh`) are kept, and a line both sides changed is marked `<<<<<<< yours ... >>>>>>> template` for you to resolve. It needs a clean working tree, commits nothing and updates `.template-version`; then `git diff`, resolve conflicts, `scripts/gate.sh --release`, commit. An update can bring new `scripts/poly check` rules that report wiring your project already had: `spec/polylith-guide.md` Section 5 says how to fix each. Projects without `.template-version` (made before it existed) first copy `scripts/template-update.sh` from the template, then run it with `--from`; it finds the template commit that best matches your first commit.
 
 ## What is inside
 

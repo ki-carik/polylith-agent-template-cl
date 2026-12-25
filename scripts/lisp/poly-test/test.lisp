@@ -126,7 +126,7 @@
            (with-open-file (out (merge-pathnames "components/a/src/extra.lisp" root)
                                 :direction :output :if-exists :supersede :if-does-not-exist :create)
              (write-line ";; new" out))
-           (is (equal '("fx.a") (ws.poly:affected-systems root nil)))
+           (is (equal '("fx.a" "fx.development") (ws.poly:affected-systems root nil)))
            (is (equal all (ws.poly:affected-systems root t))))
       (ignore-errors
         (uiop:delete-directory-tree root :validate t :if-does-not-exist :ignore)))))
@@ -307,3 +307,165 @@ ROOT as the workspace. Returns :LOADED or :REFUSED."
            (is (equal "WARNING: odd"
                       (ws::warning-line (make-condition 'simple-warning :format-control "odd")))))
       (cleanup root))))
+
+;;; What a system loads: providers, development/ and undeclared dependencies
+
+(defun write-text (root file control &rest args)
+  (let ((path (merge-pathnames file root)))
+    (ensure-directories-exist path)
+    (with-open-file (out path :direction :output :if-exists :supersede :if-does-not-exist :create)
+      (format out "~?~%" control args))))
+
+(defun write-component (root name deps &key uses test-deps test-uses)
+  "Write component NAME to ROOT. DEPS and TEST-DEPS are the bricks its system and its
+test system depend on; USES and TEST-USES those whose ifc its code and its test use."
+  (flet ((file (control &rest args) (format nil "components/~a/~?" name control args))
+         (code (package bricks)
+           (format nil "(defpackage #:fx.~a.~a~%  (:use #:cl)~{~%  (:import-from #:fx.~a.ifc)~})"
+                   name package bricks)))
+    (write-text root (file "fx.~a.asd" name)
+                "(defsystem \"fx.~a\"~%  :depends-on (~{\"fx.~a\"~^ ~}))
+(defsystem \"fx.~:*~:*~a/test\"~%  :depends-on (\"fx.~:*~a\" \"fiveam\"~*~{ \"fx.~a\"~}))"
+                name deps test-deps)
+    (write-text root (file "src/core.lisp") "~a" (code "core" uses))
+    (write-text root (file "src/ifc.lisp") "(defpackage #:fx.~a.ifc (:use))" name)
+    (write-text root (file "test/ifc-test.lisp") "~a" (code "ifc-test" test-uses))))
+
+(defun write-system (root file name deps)
+  (write-text root file "(defsystem \"~a\"~%  :depends-on (~{\"fx.~a\"~^ ~}))" name deps))
+
+(defun write-development (root &rest deps)
+  (write-system root "development/fx.development.asd" "fx.development" deps))
+
+(defun write-project (root &rest deps)
+  (write-system root "projects/hello-cli/fx.projects.hello-cli.asd" "fx.projects.hello-cli" deps))
+
+(defmacro with-workspace ((root) &body body)
+  "Run BODY with ROOT a copy of the clean fixture, deleted afterwards."
+  `(let ((,root (make-temp-repo "clean")))
+     (unwind-protect (progn ,@body)
+       (cleanup ,root))))
+
+(defun write-payment (root &key (live t))
+  "The payment service of the guide, Section 7, and a shop that calls it."
+  (write-component root "payment" '())
+  (write-component root "payment-fake" '("payment") :uses '("payment"))
+  (when live (write-component root "payment-live" '("payment") :uses '("payment")))
+  (write-component root "shop" '("payment") :uses '("payment") :test-deps '("payment-fake"))
+  (write-development root "hello" "hello-cli" "shop" "payment-fake")
+  (write-project root "hello-cli" "shop" "payment-live"))
+
+(test a-service-wired-as-the-guide-says-is-fine
+  ;; The shop's test system loads the fake; the project does not load test systems.
+  (with-workspace (root)
+    (write-payment root)
+    (is (equal '() (ws.poly:check-workspace root)))))
+
+(test a-project-with-the-fake-and-the-live-provider-is-reported
+  (with-workspace (root)
+    (write-payment root)
+    (write-project root "hello-cli" "shop" "payment-fake" "payment-live")
+    (is (equal '("projects/hello-cli/fx.projects.hello-cli.asd:1: provider: fx.projects.hello-cli loads the fake fx.payment-fake; a project ships fx.payment-live only")
+               (ws.poly:check-workspace root)))))
+
+(test a-fake-that-another-brick-brings-is-reported-with-the-way-it-came
+  (with-workspace (root)
+    (write-payment root)
+    (write-component root "shop" '("payment" "payment-fake") :uses '("payment"))
+    (is (equal '("projects/hello-cli/fx.projects.hello-cli.asd:1: provider: fx.projects.hello-cli loads the fake fx.payment-fake (fx.shop -> fx.payment-fake); a project ships fx.payment-live only")
+               (ws.poly:check-workspace root)))))
+
+(test a-project-without-the-live-provider-is-reported
+  (with-workspace (root)
+    (write-payment root)
+    (write-project root "hello-cli" "shop")
+    (is (equal '("projects/hello-cli/fx.projects.hello-cli.asd:1: provider: fx.projects.hello-cli loads fx.payment without a provider: add fx.payment-live to its :depends-on")
+               (ws.poly:check-workspace root)))))
+
+(test a-live-provider-that-is-not-written-yet-is-not-asked-for
+  (with-workspace (root)
+    (write-payment root :live nil)
+    (write-project root "hello-cli" "shop")
+    (is (equal '() (ws.poly:check-workspace root)))
+    ;; The fake stays out of a project all the same.
+    (write-project root "hello-cli" "shop" "payment-fake")
+    (is (search "loads the fake fx.payment-fake" (or (violation-for root "provider") "")))))
+
+(test a-project-that-does-not-use-the-service-needs-no-provider
+  (with-workspace (root)
+    (write-payment root)
+    (write-project root "hello-cli")
+    (is (equal '() (ws.poly:check-workspace root)))))
+
+(test a-live-provider-in-development-is-reported
+  (with-workspace (root)
+    (write-payment root)
+    (write-development root "hello" "hello-cli" "shop" "payment-fake" "payment-live")
+    (is (equal '("development/fx.development.asd:1: provider: fx.development loads the live fx.payment-live; development loads fx.payment-fake only")
+               (ws.poly:check-workspace root)))))
+
+(test a-name-that-only-ends-in-live-is-no-provider
+  ;; A service is a component with a -fake that depends on it.
+  (with-workspace (root)
+    (write-component root "chat" '())
+    (write-component root "chat-live" '("chat"))
+    (write-development root "hello" "hello-cli" "chat" "chat-live")
+    (write-project root "hello-cli" "chat")
+    (is (equal '() (ws.poly:check-workspace root)))))
+
+(test a-brick-that-development-does-not-load-is-reported
+  (with-workspace (root)
+    (write-component root "shop" '())
+    (is (equal '("development/fx.development.asd:1: development: fx.shop is not loaded: add it to :depends-on")
+               (ws.poly:check-workspace root)))
+    ;; Its test system does not count: (dev:reload) does not load that.
+    (append-line (merge-pathnames "development/fx.development.asd" root)
+                 "(defsystem \"fx.development/test\" :depends-on (\"fx.shop\"))")
+    (is (stringp (violation-for root "development")))
+    ;; Loaded through another brick is loaded.
+    (write-component root "cart" '("shop"))
+    (write-development root "hello-cli" "cart")
+    (is (equal '() (ws.poly:check-workspace root)))))
+
+(test a-base-that-development-does-not-load-is-reported
+  (with-workspace (root)
+    (write-development root "hello")
+    (is (equal '("development/fx.development.asd:1: development: fx.hello-cli is not loaded: add it to :depends-on")
+               (ws.poly:check-workspace root)))))
+
+(test a-workspace-without-development-is-fine
+  (with-workspace (root)
+    (uiop:delete-directory-tree (merge-pathnames "development/" root) :validate t)
+    (is (equal '() (ws.poly:check-workspace root)))))
+
+(test a-brick-used-without-being-declared-is-reported
+  ;; It compiles as long as another dependency happens to load it.
+  (with-workspace (root)
+    (write-component root "shop" '())
+    (write-component root "cart" '("shop") :uses '("shop"))
+    (write-component root "till" '("cart") :uses '("cart" "shop"))
+    (write-development root "hello-cli" "till")
+    (is (equal '("components/till/src/core.lisp:4: undeclared: uses fx.shop.ifc: add fx.shop to :depends-on of fx.till")
+               (ws.poly:check-workspace root)))))
+
+(test a-brick-used-twice-in-a-file-is-reported-once
+  (with-workspace (root)
+    (write-component root "shop" '())
+    (write-component root "till" '() :uses '("shop"))
+    (append-line (merge-pathnames "components/till/src/core.lisp" root) "(fx.shop.ifc:pay)")
+    (write-development root "hello-cli" "till" "shop")
+    (is (= 1 (length (ws.poly:check-workspace root))))))
+
+(test what-only-a-test-uses-may-be-declared-by-the-test-system
+  (with-workspace (root)
+    (write-component root "shop" '())
+    (write-component root "till" '() :test-deps '("shop") :test-uses '("shop"))
+    (write-development root "hello-cli" "till" "shop")
+    (is (equal '() (ws.poly:check-workspace root)))
+    ;; The code itself cannot count on the test system.
+    (write-component root "till" '() :uses '("shop") :test-deps '("shop"))
+    (is (equal '("components/till/src/core.lisp:3: undeclared: uses fx.shop.ifc: add fx.shop to :depends-on of fx.till")
+               (ws.poly:check-workspace root)))
+    (write-component root "till" '() :test-uses '("shop"))
+    (is (equal '("components/till/test/ifc-test.lisp:3: undeclared: uses fx.shop.ifc: add fx.shop to :depends-on of fx.till/test")
+               (ws.poly:check-workspace root)))))

@@ -27,8 +27,9 @@ Planning (`prd-to-plan`, `plan-batch`) reads `spec/plan.md` and the guide as its
    - `src/ifc.lisp` is ONLY a `defpackage` that imports public symbols from `{{top_ns}}.<component>.core` and re-exports them; no wrapper functions, no business logic. CLOS classes and generic functions work across bricks because callers and implementations use the same symbols.
    - No component or base may EVER use another component's internal `{{top_ns}}.<component>.core` package; use only `{{top_ns}}.<component>.ifc` (no `::` access).
    - Components may depend on other components' `ifc` packages, NEVER on bases. No circular dependencies.
+   - A brick's `.asd` lists every component whose `ifc` its code uses (what only its tests use goes in the test system), and `development/` loads every brick except live providers.
    - Bases are thin entry points wiring transport/UI to component `ifc` functions. Bases have no `ifc` package: nothing depends on a base.
-   - External services (payments, email, third-party APIs) are three components: `<svc>` (the protocol: generic functions, conditions, `*provider*`), `<svc>-fake` and `<svc>-live` (each a provider class with its methods). Callers depend only on `<svc>`; `development/` loads the fake, deployable projects the live one, never both. So every batch builds and tests without credentials (`spec/polylith-guide.md` Section 7).
+   - External services (payments, email, third-party APIs) are three components: `<svc>` (the protocol: generic functions, conditions, `*provider*`), `<svc>-fake` and `<svc>-live` (each a provider class with its methods). Callers depend only on `<svc>`; `development/` loads the fake, deployable projects the live one, never both (`scripts/poly check` reports it). So every batch builds and tests without credentials (`spec/polylith-guide.md` Section 7).
 3. **Portability**:
    - Brick code runs on every Lisp in `:lisps`.
    - Implementation packages (`sb-*`, `ext:`) only behind `#+sbcl`/`#+ecl` or in a portable library.
@@ -135,7 +136,7 @@ Web is optional. Section 6 and `docs/browser-testing.md` apply only when the pro
 1. **Scope**: the diff does what the task's Steps ask and nothing from a later batch.
 2. **Red evidence**: every new test has a recorded failure that matches what it asserts. For a missing or implausible one, break the code under test (or `git stash` it) and confirm the test fails; strengthen tests that cannot fail.
 3. **Contract**: names, lambda lists, return values, conditions and edge cases match the task's Contract exactly.
-4. **Boundaries**: other bricks use only `<brick>.ifc` symbols (no `::`, no `.core` package); `ifc.lisp` holds only its `defpackage`; components never depend on bases; no dependency cycles.
+4. **Boundaries**: other bricks use only `<brick>.ifc` symbols (no `::`, no `.core` package); `ifc.lisp` holds only its `defpackage`; components never depend on bases; no dependency cycles; each `.asd` lists the bricks its code uses.
 5. **Portability**: no unguarded implementation packages (`sb-*`, `ext:`) in brick code; it passes on every Lisp in `:lisps`.
 6. **Safety** (Section 4): untrusted input never reaches the Lisp reader; `*read-eval*` stays nil; secrets never reach logs, errors or git.
 7. **Edge cases**: tests cover nil, empty, wrong type, limits, and every condition the contract signals.

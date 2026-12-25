@@ -107,19 +107,21 @@
     (t (let ((pos (position #\: token)))
          (when (and pos (> pos 0)) (subseq token 0 pos))))))
 
-(defun package-leak-p (package top known-bricks own-brick)
+(defun package-brick (package top)
+  "The brick PACKAGE belongs to and the rest of its name: \"hello\" and \"ifc\" for
+<top>.hello.ifc. NIL when PACKAGE is not of that form."
   (let* ((p (string-downcase package))
-         (prefix (concatenate 'string (string-downcase top) ".")))
-    (when (starts-with-p prefix p)
-      (let* ((rest (subseq p (length prefix)))
-             (dot (position #\. rest)))
-        (when dot
-          (let ((brick (subseq rest 0 dot))
-                (x (subseq rest (1+ dot))))
-            (and (plusp (length x))
-                 (member brick known-bricks :test #'string=)
-                 (not (equal brick own-brick))
-                 (not (equal x "ifc")))))))))
+         (prefix (concatenate 'string (string-downcase top) "."))
+         (dot (and (starts-with-p prefix p) (position #\. p :start (length prefix)))))
+    (when (and dot (< (1+ dot) (length p)))
+      (values (subseq p (length prefix) dot) (subseq p (1+ dot))))))
+
+(defun package-leak-p (package top known-bricks own-brick)
+  (multiple-value-bind (brick rest) (package-brick package top)
+    (and brick
+         (member brick known-bricks :test #'string=)
+         (not (equal brick own-brick))
+         (not (equal rest "ifc")))))
 
 (defun known-bricks (workspace)
   (mapcar (lambda (unit) (string-downcase (ws-unit-name unit)))

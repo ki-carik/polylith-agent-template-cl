@@ -7,6 +7,7 @@
                (:file "util")
                (:file "model")
                (:file "scan")
+               (:file "wiring")
                (:file "check")
                (:file "info")
                (:file "map")

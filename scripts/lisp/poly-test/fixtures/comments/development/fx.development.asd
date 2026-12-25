@@ -1,6 +1,6 @@
 (defsystem "fx.development"
   :description "Development system."
-  :depends-on ("fx.hello" "fx.hello-cli")
+  :depends-on ("fx.a" "fx.hello" "fx.hello-cli")
   :pathname "src/"
   :components ((:file "dev"))
   :in-order-to ((test-op (test-op "fx.development/test"))))
