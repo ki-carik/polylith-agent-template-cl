@@ -21,7 +21,7 @@ cd "$(dirname "$0")/.."
 # qlfile) is yours and never touched.
 OWNED=(scripts .agents .claude/settings.json .github/workflows/ci.yml AGENTS.md
        spec/polylith-guide.md spec/batches/TEMPLATE.md docs/browser-testing.md
-       docs/prd-template.md extras/deploy-ec2)
+       docs/prd-template.md extras/deploy-ec2 extras/fetch)
 
 usage() { sed -n '2,17p' "$0" >&2; exit 2; }
 FROM=""; BASE=""; TO=""

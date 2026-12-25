@@ -73,6 +73,7 @@ All Common Lisp development MUST be test-first against a fresh Lisp image using 
 Rules 1-4 apply to every project and always stay. Add the product's own rules from rule 5 on during planning; keep each one testable.
 
 1. **Untrusted input parsing**: ALWAYS size-cap untrusted input before parsing it, and parse it as JSON (e.g. with `jzon`), NEVER with the Lisp reader. `*read-eval*` stays nil everywhere. Validate types at the edge with `check-type`/conditions and return the plan's errors; never let raw reader or library errors reach users.
+   - **Outside addresses**: when the server opens an address that a user or another server chose (a link preview, a feed, a webhook), one component does it for all. It allows only `https` with a valid certificate; looks the host up, refuses it unless EVERY address is public, and connects to the address it checked; follows at most 3 redirects itself, each checked the same way; caps the size and the time of the whole fetch; and sends no cookies or keys. NEVER hand such an address to an HTTP library. `extras/fetch/` is a tested component for it.
 2. **Server-authoritative rules**: limits, permissions and paid features are enforced on the server; the client is never trusted.
 3. **Secrets**: tokens and keys come from the environment (or a secret store), are compared with `ironclad:constant-time-equal`, and never reach the browser, logs, error messages or git.
 4. **Client IP**: rate limits and logs use the HTTP server's TCP peer address. Trust `X-Forwarded-For` only when an explicit setting says the app runs behind your own proxy, and then only the hop that proxy appended.
@@ -138,7 +139,7 @@ Web is optional. Section 6 and `docs/browser-testing.md` apply only when the pro
 3. **Contract**: names, lambda lists, return values, conditions and edge cases match the task's Contract exactly.
 4. **Boundaries**: other bricks use only `<brick>.ifc` symbols (no `::`, no `.core` package); `ifc.lisp` holds only its `defpackage`; components never depend on bases; no dependency cycles; each `.asd` lists the bricks its code uses.
 5. **Portability**: no unguarded implementation packages (`sb-*`, `ext:`) in brick code; it passes on every Lisp in `:lisps`.
-6. **Safety** (Section 4): untrusted input never reaches the Lisp reader; `*read-eval*` stays nil; secrets never reach logs, errors or git.
+6. **Safety** (Section 4): untrusted input never reaches the Lisp reader; `*read-eval*` stays nil; secrets never reach logs, errors or git; an address that someone else chose is opened only by the component for it, with tests for private addresses, redirects and limits.
 7. **Edge cases**: tests cover nil, empty, wrong type, limits, and every condition the contract signals.
 8. **Macros**: the expected and real expansion are in the Handoff; tests show each argument is evaluated once and no user variable is captured.
 9. **Hygiene**: no build output committed; no vendor or model names in repo files; every process the step started is stopped.

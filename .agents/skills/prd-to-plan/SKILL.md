@@ -41,7 +41,7 @@ List ambiguities, contradictions and missing decisions. Ask the user (one batch 
 - **Contracts**: exported symbols, lambda lists, CLOS classes and generic functions, and conditions with their slots. Validate at the edges with `check-type` and your own conditions.
 - **Libraries**: few and boring. Do not guess names or versions: check the Quicklisp project exists (`qlot add <name>` in a scratch copy, or the dist's `releases.txt`) and that it loads on ECL as well as SBCL. Pin them in the plan; Batch 1 adds them to `qlfile`.
 - **External services** (payments, email, third-party APIs): three components, as in `spec/polylith-guide.md` Section 7: `<svc>` (the protocol: generic functions, conditions, `*provider*`), `<svc>-fake` and `<svc>-live`. Callers depend only on `<svc>`; the development project loads the fake, deployable projects the live one.
-- **Security and safety by default**, whatever the PRD forgets: untrusted input is size-capped and parsed as JSON (never with the Lisp reader; `*read-eval*` nil everywhere), server-authoritative rules, secrets from the environment compared in constant time, rate limits on anything guessable, no secrets or other users' data in responses or logs.
+- **Security and safety by default**, whatever the PRD forgets: untrusted input is size-capped and parsed as JSON (never with the Lisp reader; `*read-eval*` nil everywhere), server-authoritative rules, addresses that others chose opened only as `AGENTS.md` Section 4 says (plan `extras/fetch` as a component when the server opens any), secrets from the environment compared in constant time, rate limits on anything guessable, no secrets or other users' data in responses or logs.
 
 ## 5. Write the spec
 
@@ -64,7 +64,7 @@ The workspace skeleton already exists and passes `scripts/gate.sh`. Keep Batch 1
 3. bases and the deployable projects (with an end-to-end smoke test in `development/`),
 4. the web base and its pages, screen by screen, if there is UI,
 5. integrations, each in its own batch: first the protocol component plus its fake, buildable now; the live component in a later batch gated on the owner having credentials,
-6. a final batch: end-to-end verification (real browsers at the target sizes if there is UI), README, a release build, removing the `hello` example bricks, and deployment: set up `extras/deploy-ec2` (fill `{{SERVER_PROJECT}}`, `{{AWS_REGION}}`, `{{DOMAIN}}`; the server listens on `$PORT` and its entry point blocks while it runs) and list every environment variable in `spec/plan.md` 4, or delete `extras/` when the plan hosts elsewhere.
+6. a final batch: end-to-end verification (real browsers at the target sizes if there is UI), README, a release build, removing the `hello` example bricks, and deployment: set up `extras/deploy-ec2` (fill `{{SERVER_PROJECT}}`, `{{AWS_REGION}}`, `{{DOMAIN}}`; the server listens on `$PORT` and its entry point blocks while it runs) and list every environment variable in `spec/plan.md` 4, or delete `extras/deploy-ec2` when the plan hosts elsewhere.
 
 Each batch is a task file `spec/batches/NN-<slug>.md` written from `TEMPLATE.md`, plus a tracker row in `spec/batches.md`:
 - **One session of work**: 1-3 bricks or one vertical slice, independently testable, ending in a commit.
