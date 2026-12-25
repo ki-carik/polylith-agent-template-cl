@@ -1,7 +1,8 @@
 (defpackage #:{{top_ns}}.web.core
   (:use #:cl)
   (:local-nicknames (#:bt #:bordeaux-threads-2)
-                    (#:jzon #:com.inuoe.jzon))
+                    (#:jzon #:com.inuoe.jzon)
+                    (#:settings #:{{top_ns}}.settings.ifc))
   (:documentation "The web base. A request is a plist, an answer is (status headers body), and
 RESPOND makes one from the other without a server, so tests need no port.
 http.lisp: requests, answers and routes. static.lisp: the files of static/. server.lisp: the

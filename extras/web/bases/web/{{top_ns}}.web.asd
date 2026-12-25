@@ -12,7 +12,8 @@
 
 (defsystem "{{top_ns}}.web"
   :description "Web entry point: routes, static files and the server."
-  :depends-on ("bordeaux-threads" "com.inuoe.jzon" "flexi-streams" "hunchentoot" "usocket")
+  :depends-on ("{{top_ns}}.settings"
+               "bordeaux-threads" "com.inuoe.jzon" "flexi-streams" "hunchentoot" "usocket")
   :components ((:static-folder "static" :pathname "static/")
                (:module "src"
                 :depends-on ("static")

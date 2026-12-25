@@ -122,7 +122,3 @@
     (dolist (path '("/static/" "/static/no.css" "/static/../src/core.lisp"
                     "/static/%2e%2e/src/core.lisp" "/static/css" "/static//etc/passwd"))
       (is (eql 404 (get-it path)) "~a" path))))
-
-(test a-port-is-a-number-that-can-be-one
-  (is (equal '(8080 80 65535) (mapcar #'web::port-setting '(nil "80" "65535"))))
-  (is (equal '(nil nil nil nil) (mapcar #'web::port-setting '("" "0" "65536" "80a")))))

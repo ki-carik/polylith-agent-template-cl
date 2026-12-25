@@ -11,16 +11,17 @@ What it does not do: sign-in, sessions, uploads (`multipart/form-data`), WebSock
 After `scripts/init.sh`:
 
 ```bash
+[ -d components/settings ] || cp -r extras/settings components/settings
 cp -r extras/web/bases/web bases/ && cp -r extras/web/projects/server projects/
 for lib in bordeaux-threads com.inuoe.jzon flexi-streams hunchentoot usocket; do
   grep -qx "ql ${lib#com.inuoe.}" qlfile || echo "ql ${lib#com.inuoe.}" >> qlfile
 done
 qlot install
-sed -i 's/^SERVER=.*/SERVER="server"/' scripts/serve.sh
+sed -i -e 's/^SERVER=.*/SERVER="server"/' -e 's/^SETTINGS=(HOST=localhost)/SETTINGS=(HOST=localhost DEVELOPMENT=true)/' scripts/serve.sh
 ```
 
-1. Add `"<top>.web"` to `:depends-on` in `development/<top>.development.asd`, and `"server"` to `:projects` in `workspace.sexp`.
+1. Add `"<top>.settings"` and `"<top>.web"` to `:depends-on` in `development/<top>.development.asd`, and `"server"` to `:projects` in `workspace.sexp`.
 2. `scripts/check.sh <top>.web` must say `ok`.
 3. `scripts/serve.sh`, then open http://localhost:8080.
 
-Then read `bases/web/README.md`: the guide, whose examples run as tests.
+Then read `bases/web/README.md`, the guide to pages and JSON, and `components/settings/README.md`, the guide to settings. Their examples run as tests.

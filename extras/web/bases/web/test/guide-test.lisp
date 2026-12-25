@@ -15,7 +15,8 @@
             ((and inside (string= "```" line))
              (setf inside nil)
              (push (format nil "~{~a~%~}" (reverse block)) blocks))
-            (inside (push line block))))))
+            ;; A value may go on: ";;" and five spaces.
+            (inside (push (if (uiop:string-prefix-p ";;     " line) (subseq line 2) line) block))))))
 
 (defun run-block (text)
   "Run the forms of TEXT one after the other. Returns how many values were compared."
@@ -29,8 +30,9 @@
           (setf position next)
           (when (uiop:string-prefix-p ";; =>" after)
             (incf compared)
-            (let ((expected (read-from-string after t nil :start 5)))
-              (is (equalp expected value) "~s gave ~s, not ~s" form value expected))))))))
+            (multiple-value-bind (expected end) (read-from-string after t nil :start 5)
+              (is (equalp expected value) "~s gave ~s, not ~s" form value expected)
+              (setf position (+ (- (length text) (length after)) end)))))))))
 
 (test every-example-of-the-guide-runs
   (eval '(defpackage #:{{top_ns}}.web.guide

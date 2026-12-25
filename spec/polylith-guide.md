@@ -44,7 +44,7 @@ The Polylith conventions this workspace follows, on the Lisps in `:lisps` (SBCL,
 ├── projects/                    ; Deployable artifacts: each .asd builds one binary
 │   └── hello-cli/
 ├── docs/                        ; PRD template and the real-browser checklist (web bases only)
-└── extras/                      ; Optional: web/ (web server base), fetch/ (component that opens outside addresses), deploy-ec2/ (deploy kit)
+└── extras/                      ; Optional: web/ (web server base), settings/ (settings from the environment), fetch/ (component that opens outside addresses), deploy-ec2/ (deploy kit)
 ```
 
 Every script starts a fresh Lisp through `scripts/lisp.sh`, loads `.qlot/setup.lisp` itself and registers only this workspace's bricks (`.asd` files under `components/`, `bases/`, `development/`, `projects/`). No init files (`~/.sbclrc`, `~/.eclrc`) or global source registries (`~/quicklisp`, `~/common-lisp`) are read, so the result does not depend on the machine's Lisp setup.

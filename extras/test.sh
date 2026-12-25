@@ -19,17 +19,17 @@ git init -q .
 scripts/init.sh demo acme --lisps sbcl,ecl > init.log
 
 # The commands of each README, so that they are tested too.
-for extra in fetch web; do
+for extra in fetch settings web; do
   awk '/^```bash/ {on=1; next} /^```/ {on=0} on' "extras/$extra/README.md" > "add-$extra.sh"
   bash -euo pipefail "add-$extra.sh" > "add-$extra.log" 2>&1 || { tail -20 "add-$extra.log"; exit 1; }
 done
-sed -i 's/"acme.hello-cli")/"acme.hello-cli" "acme.fetch" "acme.web")/' development/acme.development.asd
+sed -i 's/"acme.hello-cli")/"acme.hello-cli" "acme.fetch" "acme.settings" "acme.web")/' development/acme.development.asd
 sed -i 's/:projects ("hello-cli")/:projects ("hello-cli" "server")/' workspace.sexp
 
 scripts/poly check
 pids=()
 for lisp in "$@"; do
-  (code=0; for brick in fetch web; do scripts/check.sh "acme.$brick" --lisp "$lisp" || code=1; done; exit $code) &
+  (code=0; for brick in fetch settings web; do scripts/check.sh "acme.$brick" --lisp "$lisp" || code=1; done; exit $code) &
   pids+=($!)
 done
 code=0
@@ -40,6 +40,11 @@ port=18470
 for lisp in "$@"; do
   port=$((port + 1))
   scripts/lisp.sh "$lisp" '(ws:build "acme.projects.server")' > "build-$lisp.log" 2>&1 || true
+  # A wrong setting: it must say so and end, not serve.
+  if refusal="$(PORT=99999 timeout 10 projects/server/bin/server 2>&1)" ||
+      ! grep -q "PORT must be a number" <<< "$refusal"; then
+    echo "FAIL server program ($lisp), wrong setting: ${refusal:0:300}"; code=1
+  fi
   PORT=$port projects/server/bin/server > "server-$lisp.log" 2>&1 &
   server=$!
   for _ in $(seq 40); do

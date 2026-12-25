@@ -164,6 +164,9 @@ To send the browser elsewhere: `(list 303 '(("Location" . "/notes")) "")`. Send 
 |---|---|---|
 | `PORT` | the port, 1 to 65535 | 8080 |
 | `HOST` | the address it listens at | `localhost`: only this computer reaches it |
+| `DEVELOPMENT` | settings only for tests are allowed; never on a real server | `false` |
+
+Add your own to the table in `components/settings/src/table.lisp`; `components/settings/README.md` is the guide. `run` in `src/core.lisp` takes them and hands the values on.
 
 `kill` and Ctrl-C end it: no new requests, up to 5 seconds for those that run, exit code 0. With ECL, `kill` ends it at once.
 
@@ -197,7 +200,7 @@ The limits are at the top of `src/server.lisp`:
 ;; => "198.51.100.7"
 ```
 
-- **"Another program uses port 8080 already."** Often an older start of this one: `ss -ltnp` shows it. Or take another: `PORT=8090`.
+- **"Another program uses this PORT already."** Often an older start of this one: `ss -ltnp` shows it. Or take another: `PORT=8090`.
 - **Requests hang, then get a 503.** All threads are busy, mostly waiting for another service. Give each such call a time limit, or do it in the background.
 - **Do not use Hunchentoot's own `raw-post-data`, `post-parameters` or its handlers beside this.** It reads the whole body before it answers, into an array as large as the request says it is: a few octets from a stranger can use up the memory. `src/server.lisp` reads the body itself, with a limit.
 - **Every request opens a new connection.** On purpose: what is left of a refused body is never taken for the next request, and idle browsers hold no threads. The proxy in front keeps connections with browsers open.
