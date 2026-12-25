@@ -278,10 +278,13 @@ ROOT as the workspace. Returns :LOADED or :REFUSED."
 
 (test a-check-compiles-into-its-own-folder
   ;; Else a brick's compiled file from before an edit could pass for up to date: ASDF
-  ;; compares file times, in whole seconds.
-  (let ((fasl (first (asdf:output-files (asdf:make-operation 'asdf:compile-op)
-                                        (asdf:find-component "ws.poly" "model")))))
-    (is (uiop:subpathp fasl (merge-pathnames "target/fasls/" ws:*root*)))))
+  ;; compares file times, in whole seconds. Only a check (scripts/check.sh) has a log
+  ;; open and such a folder; asdf:test-system on its own has neither.
+  (if (typep ws::*log* 'broadcast-stream)
+      (skip "not run by scripts/check.sh")
+      (let ((fasl (first (asdf:output-files (asdf:make-operation 'asdf:compile-op)
+                                            (asdf:find-component "ws.poly" "model")))))
+        (is (uiop:subpathp fasl (merge-pathnames "target/fasls/" ws:*root*))))))
 
 (defun strict-lines (root code)
   "What a check says about a brick in ROOT whose only file, components/fx/src/core.lisp, has CODE."

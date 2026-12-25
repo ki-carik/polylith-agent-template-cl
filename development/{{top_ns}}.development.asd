@@ -15,4 +15,6 @@
   :depends-on ("{{top_ns}}.development" "fiveam")
   :pathname "test/"
   :components ((:file "dev-test"))
-  :perform (test-op (o c) (uiop:symbol-call :fiveam :run! :{{top_ns}}.development)))
+  :perform (test-op (o c)
+             (unless (uiop:symbol-call :fiveam :run! :{{top_ns}}.development)
+               (error "Tests of {{top_ns}}.development failed."))))

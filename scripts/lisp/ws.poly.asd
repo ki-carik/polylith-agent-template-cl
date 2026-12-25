@@ -20,4 +20,6 @@
   :depends-on ("ws.poly" "fiveam" "uiop")
   :pathname "poly-test/"
   :components ((:file "test"))
-  :perform (test-op (o c) (uiop:symbol-call :fiveam :run! :ws.poly)))
+  :perform (test-op (o c)
+             (unless (uiop:symbol-call :fiveam :run! :ws.poly)
+               (error "Tests of ws.poly failed."))))

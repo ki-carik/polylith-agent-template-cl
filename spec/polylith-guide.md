@@ -104,7 +104,9 @@ The `hello` component is the reference example to copy.
   :depends-on ("{{top_ns}}.hello" "fiveam")
   :pathname "test/"
   :components ((:file "ifc-test"))
-  :perform (test-op (o c) (uiop:symbol-call :fiveam :run! :{{top_ns}}.hello)))
+  :perform (test-op (o c)
+             (unless (uiop:symbol-call :fiveam :run! :{{top_ns}}.hello)
+               (error "Tests of {{top_ns}}.hello failed."))))
 ```
 
 `components/hello/src/core.lisp`:
@@ -176,7 +178,7 @@ bricks may use. It holds no code; it re-exports symbols defined in core.")
 ## 4. Wiring Bricks: ASDF Systems, Bases, Projects, Development, Libraries
 
 ### Component and test systems
-Each brick's `.asd` declares its primary system and its `<system>/test` system as above. External libraries go in `:depends-on` by ASDF system name; test-only libraries (such as `fiveam`) go only in the test system. A brick that calls another component lists that component's system in `:depends-on` and uses its `.ifc` package in code, e.g. `(:local-nicknames (#:hello #:{{top_ns}}.hello.ifc))`.
+Each brick's `.asd` declares its primary system and its `<system>/test` system as above. External libraries go in `:depends-on` by ASDF system name; test-only libraries (such as `fiveam`) go only in the test system. Keep the `(unless ... (error ...))` in the test system's `:perform`: `fiveam:run!` only returns NIL when a test fails, so without it `(asdf:test-system "{{top_ns}}.<brick>")` succeeds, and a script or CI that calls it exits 0, with failing tests. (`scripts/check.sh` runs the suite itself and does not depend on it.) A brick that calls another component lists that component's system in `:depends-on` and uses its `.ifc` package in code, e.g. `(:local-nicknames (#:hello #:{{top_ns}}.hello.ifc))`.
 
 ### Bases
 A base is a thin entry point (CLI, HTTP server) that wires transport to component `ifc` packages. Bases have no `ifc` package: nothing depends on a base. `bases/hello-cli/{{top_ns}}.hello-cli.asd`:
@@ -197,7 +199,9 @@ A base is a thin entry point (CLI, HTTP server) that wires transport to componen
   :depends-on ("{{top_ns}}.hello-cli" "fiveam")
   :pathname "test/"
   :components ((:file "core-test"))
-  :perform (test-op (o c) (uiop:symbol-call :fiveam :run! :{{top_ns}}.hello-cli)))
+  :perform (test-op (o c)
+             (unless (uiop:symbol-call :fiveam :run! :{{top_ns}}.hello-cli)
+               (error "Tests of {{top_ns}}.hello-cli failed."))))
 ```
 
 Its code (`bases/hello-cli/src/core.lisp`) exports `run` and `main` and calls only `hello:greet` through the `{{top_ns}}.hello.ifc` package. `main` calls `(uiop:quit (run (uiop:command-line-arguments)))`.
@@ -312,7 +316,9 @@ components/payment-live/   {{top_ns}}.payment-live  class live-provider + method
     :serial t
     :components ((:file "cases" :pathname "../payment/test/cases")
                  (:file "ifc-test" :pathname "test/ifc-test"))
-    :perform (test-op (o c) (uiop:symbol-call :fiveam :run! :{{top_ns}}.payment-fake)))
+    :perform (test-op (o c)
+               (unless (uiop:symbol-call :fiveam :run! :{{top_ns}}.payment-fake)
+                 (error "Tests of {{top_ns}}.payment-fake failed."))))
   ```
 
   Do not make a system `{{top_ns}}.payment/cases` or a package `{{top_ns}}.payment.cases` for them: `scripts/poly check` refuses the first ("system-name") and the second ("boundary"), as only `ifc` may be used from outside a brick.

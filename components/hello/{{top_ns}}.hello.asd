@@ -15,4 +15,6 @@
   :depends-on ("{{top_ns}}.hello" "fiveam")
   :pathname "test/"
   :components ((:file "ifc-test"))
-  :perform (test-op (o c) (uiop:symbol-call :fiveam :run! :{{top_ns}}.hello)))
+  :perform (test-op (o c)
+             (unless (uiop:symbol-call :fiveam :run! :{{top_ns}}.hello)
+               (error "Tests of {{top_ns}}.hello failed."))))

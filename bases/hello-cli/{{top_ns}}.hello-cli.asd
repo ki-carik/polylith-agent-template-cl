@@ -13,4 +13,6 @@
   :depends-on ("{{top_ns}}.hello-cli" "fiveam")
   :pathname "test/"
   :components ((:file "core-test"))
-  :perform (test-op (o c) (uiop:symbol-call :fiveam :run! :{{top_ns}}.hello-cli)))
+  :perform (test-op (o c)
+             (unless (uiop:symbol-call :fiveam :run! :{{top_ns}}.hello-cli)
+               (error "Tests of {{top_ns}}.hello-cli failed."))))
